@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ArrowRight, ChevronRight, Lightbulb, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, Lightbulb, SlidersHorizontal } from 'lucide-react'
+import { FlexChart, OffModelChart, PaceChart, RevenueChart } from './MetricCharts'
 import type { SetState, Variant } from '../data'
 import type { EstateHotel } from '../flow'
 import { drillFor, fmtPct, fmtPts, fmtRev, insightsFor, offModelOf, offWeeks, segmentRows, tradingFor, type FlexState, type Lens, type OccState, type PaceState, type Trading } from '../insights'
@@ -27,13 +28,22 @@ export function Triple({ t, labels }: { t: Trading; labels?: boolean }) {
 
 /* ------------------------------ Headline metrics ----------------------------- */
 
-const lenses: { k: Lens; label: string; hint: string; value: (t: Trading) => string; note: (t: Trading) => string; badge: (t: Trading) => React.ReactNode }[] = [
-  { k: 'occ', label: 'Occupancy', hint: 'Occupancy vs last year', value: (t) => fmtPts(t.occYoY), note: (t) => `${t.fcst}% forecast`, badge: (t) => <Badge variant={occTone[t.occState]}>{t.occState}</Badge> },
-  { k: 'flex', label: 'Flex rate', hint: 'Average flex rate paid vs last year', value: (t) => fmtPct(t.flexYoY), note: () => 'vs last year', badge: (t) => <Badge variant={flexTone[t.flexState]}>{t.flexState}</Badge> },
-  { k: 'pace', label: 'Pace position', hint: 'Pickup vs last year', value: (t) => fmtPts(t.paceYoY), note: () => 'pickup vs last year', badge: (t) => <Badge variant={paceTone[t.paceState]}>{t.paceState}</Badge> },
-  { k: 'rev', label: 'Revenue', hint: 'Revenue vs forecast', value: (t) => fmtRev(t.revK), note: () => 'vs forecast', badge: (t) => <Badge variant={occTone[t.revState]}>{t.revState}</Badge> },
-  { k: 'off', label: 'Off model', hint: 'Hotels adjusted off the calculated strategy', value: (t) => `${t.offPct}%`, note: (t) => `${t.offVolume} volume · ${t.offRate} rate`, badge: (t) => <Badge variant={t.offPct ? 'info' : 'neutral'}>{t.offPct ? 'Adjusted' : 'On model'}</Badge> },
+const lenses: { k: Lens; label: string; hint: string; value: (t: Trading) => string; note: (t: Trading) => string }[] = [
+  { k: 'occ', label: 'Occupancy', hint: 'Occupancy vs last year', value: (t) => fmtPts(t.occYoY), note: (t) => `${t.fcst}% forecast` },
+  { k: 'flex', label: 'Flex rate', hint: 'Average flex rate paid vs last year', value: (t) => fmtPct(t.flexYoY), note: () => 'vs last year' },
+  { k: 'pace', label: 'Pace position', hint: 'Pickup vs last year', value: (t) => fmtPts(t.paceYoY), note: () => 'pickup vs last year' },
+  { k: 'rev', label: 'Revenue', hint: 'Revenue vs forecast', value: (t) => fmtRev(t.revK), note: () => 'vs forecast' },
+  { k: 'off', label: 'Off model', hint: 'Hotels adjusted off the calculated strategy', value: (t) => `${t.offPct}%`, note: (t) => `${t.offVolume} volume · ${t.offRate} rate` },
 ]
+
+/** The old status tag, drawn as the colour of the figure. Adjusted stays black. */
+function metricTone(k: Lens, t: Trading) {
+  if (k === 'occ') return t.occState === 'Behind' ? 'text-red-600' : t.occState === 'Ahead' ? 'text-positive' : 'text-gray-900'
+  if (k === 'flex') return t.flexState === 'Up' ? 'text-positive' : t.flexState === 'Back' ? 'text-red-600' : 'text-gray-900'
+  if (k === 'pace') return t.paceState === 'Falling' ? 'text-red-600' : t.paceState === 'Gaining' ? 'text-positive' : 'text-gray-900'
+  if (k === 'rev') return t.revState === 'Behind' ? 'text-red-600' : t.revState === 'Ahead' ? 'text-positive' : 'text-gray-900'
+  return 'text-gray-900'
+}
 
 /** Headline metrics. Each opens its own drill-down. Revenue sits to the right of pace, then Off model. */
 function Headline({ t, sel, onSel }: { t: Trading; sel: Lens | null; onSel: (l: Lens) => void }) {
@@ -43,9 +53,9 @@ function Headline({ t, sel, onSel }: { t: Trading; sel: Lens | null; onSel: (l: 
         const on = sel === l.k
         return (
           <button key={l.k} onClick={() => onSel(l.k)} aria-pressed={on} title={l.hint} className={cx('flex cursor-pointer flex-col gap-1 rounded-xl border p-4 text-left transition-all', on ? 'border-brand-400 bg-brand-50/50 ring-2 ring-brand-100' : 'border-gray-200 hover:border-gray-300')}>
-            <span className="flex items-center justify-between gap-2"><span className="eyebrow">{l.label}</span>{l.badge(t)}</span>
-            <span className="text-[26px] leading-tight font-semibold tracking-tight text-gray-900 tabular">{l.value(t)}</span>
-            <span className="flex items-center justify-between gap-2 text-xs text-gray-500"><span className="min-w-0 truncate">{l.note(t)}</span><span className="flex flex-none items-center gap-0.5 font-medium text-brand-700">{on ? 'Showing detail' : 'See detail'}<ChevronRight className="size-3.5" /></span></span>
+            <span className="eyebrow">{l.label}</span>
+            <span className={cx('text-[26px] leading-tight font-semibold tracking-tight tabular', metricTone(l.k, t))}>{l.value(t)}</span>
+            <span className="truncate text-xs text-gray-500">{l.note(t)}</span>
           </button>
         )
       })}
@@ -81,7 +91,8 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
   if (lens === 'flex') {
     return (
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <FlexChart seed={seed} flexYoY={t.flexYoY} />
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-6">
           <div><div className="text-[15px] font-semibold leading-5 text-gray-900">What is behind flex rate</div><div className="mt-1.5 text-xs text-gray-500">{avg}The three levers that set rate: price anchors, price bands and the discount model.</div></div>
           <Tabs items={[['anchors', 'Price anchors'], ['bands', 'Price bands'], ['discounts', 'Discount model']]} value={flexTab} onChange={setFlexTab} />
         </div>
@@ -132,6 +143,8 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
     const rows = many ? segmentRows(hotels) : []
     return (
       <div>
+        <RevenueChart seed={seed} t={t} />
+        <div className="mt-8 border-t border-gray-100 pt-6">
         <div className="text-[15px] font-semibold leading-5 text-gray-900">Revenue vs forecast</div>
         <div className="mt-1.5 text-xs text-gray-500">{avg}How much of the gap comes from occupancy, and how much from rate.</div>
         <div className="mt-4">
@@ -165,6 +178,7 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
             </div>
           </div>
         )}
+        </div>
       </div>
     )
   }
@@ -183,11 +197,9 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
     ]
     return (
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="text-[15px] font-semibold leading-5 text-gray-900">Off model</div>
-            <div className="mt-1.5 text-xs text-gray-500">{many ? `${t.offVolume + t.offRate} of ${hotels.length} hotels are adjusted by hand. ${t.offVolume} on volume, ${t.offRate} on rate.` : (t.offPct ? 'An anchor is set by hand and does not follow the calculated strategy.' : 'Every anchor follows the calculated strategy.')}</div>
-          </div>
+        <OffModelChart seed={seed} hotels={hotels} t={t} />
+        <div className="mt-8 border-t border-gray-100 pt-6">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <Tabs items={many ? [['where', 'Segment'], ['week', 'Week']] : [['where', 'Anchors'], ['week', 'Week']]} value={offTab} onChange={setOffTab} />
         </div>
         <div className="mt-4">
@@ -234,6 +246,7 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
             )
           )}
         </div>
+        </div>
       </div>
     )
   }
@@ -242,6 +255,8 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
     const rows = [...d.channels].sort((a, b) => a.pace - b.pace)
     return (
       <div>
+        <PaceChart seed={seed} hotels={hotels} paceYoY={t.paceYoY} />
+        <div className="mt-8 border-t border-gray-100 pt-6">
         <div className="text-[15px] font-semibold leading-5 text-gray-900">Pace by channel</div>
         <div className="mt-1.5 text-xs text-gray-500">{avg}Pickup vs last year in each sales channel, weakest first. {t.stall}% of site nights are stalled by OTA restrictions.</div>
         <div className="mt-4">
@@ -256,6 +271,7 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
               </div>
             )
           })}
+        </div>
         </div>
       </div>
     )

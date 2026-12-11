@@ -1,0 +1,10 @@
+{
+  "description": "Preview designs and content before sharing to check how they look and make confident final edits.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

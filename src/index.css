@@ -1,0 +1,204 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Semantic tokens. Components use these (directly, or through the palette
+ * names mapped to them below); the .dark class on <html> swaps the values.
+ */
+:root {
+  --bg: #f8f9fb;
+  --surface: #ffffff;
+  --border: #e5e7eb;
+  --text: #111827;
+  --muted: #6b7280;
+  --accent: #3b62e6;
+  --destructive: #dc2626;
+  --success: #2f7a45;
+  /* Always-dark surfaces (tooltips, IF/THEN chips, presenter bar). */
+  --ink: #111827;
+  --ink-hover: #1f2937;
+  --ink-line: #1f2937;
+  color-scheme: light;
+}
+
+.dark {
+  /*
+   * Dark purple, Premier Inn style. The blue accent stays the same.
+   * To go back to the dark NAVY theme, swap in the values noted as "navy" on each line below:
+   *   bg #0b1324 · surface #121b30 · border #26324d · text #eaf0fa · muted #94a3bf
+   *   ink #2a3856 · ink-hover #34456a · ink-line #3a4b73
+   *   gray 50 #151f36 · 100 #1a2540 · 300 #3a4968 · 400 #66769a · 600 #aab6cf · 700 #c0c9de · 800 #d9dfed
+   *   brand 50 #142046 · 100 #1a2a5a · 200 #25397a · 300 #3955ad · 400 #5f7fee · 500 #5b7df0 · 700 #93abf8 · 800 #b3c4fb · 900 #d0dbfd
+   *   violet 50 #1f1b3d · 100 #282352 · 200 #3c367c
+   */
+  --bg: #170c26; /* navy #0b1324 */
+  --surface: #20123a; /* navy #121b30 */
+  --border: #3a2a5c; /* navy #26324d */
+  --text: #f1ebfa; /* navy #eaf0fa */
+  --muted: #ab9fc7; /* navy #94a3bf */
+  --accent: #3b62e6;
+  --destructive: #f0545a;
+  --success: #4cc27a;
+  --ink: #3a2760; /* navy #2a3856 */
+  --ink-hover: #47307a; /* navy #34456a */
+  --ink-line: #54398f; /* navy #3a4b73 */
+  color-scheme: dark;
+
+  --color-gray-50: #281946;
+  --color-gray-100: #2e1e53;
+  --color-gray-300: #4e3b79;
+  --color-gray-400: #7c69a6;
+  --color-gray-600: #bfb2d9;
+  --color-gray-700: #d1c7e4;
+  --color-gray-800: #e3dcf0;
+  --color-gray-950: #f8fafc;
+
+  /* Pale blue selected states and blue text, re-tuned for contrast. */
+  --color-brand-50: #241a56;
+  --color-brand-100: #2c2270;
+  --color-brand-200: #3c3190;
+  --color-brand-300: #5448bd;
+  --color-brand-400: #7088f0;
+  --color-brand-500: #6c85f2;
+  --color-brand-700: #acbbf9;
+  --color-brand-800: #c4cffb;
+  --color-brand-900: #dce3fd;
+
+  --color-red-50: #2d1519;
+  --color-red-100: #3d1a20;
+  --color-red-200: #5e2630;
+  --color-red-300: #8f3a45;
+  --color-red-700: #fca5a8;
+  --color-red-800: #fdc3c5;
+  --color-red-900: #fee0e1;
+  --color-emerald-50: #0f2a22;
+  --color-emerald-100: #123628;
+  --color-emerald-200: #1b5440;
+  --color-emerald-600: #25a572;
+  --color-emerald-700: #6ee0a8;
+  --color-emerald-800: #a3ecc6;
+  --color-emerald-900: #cdf5e0;
+  --color-amber-50: #2c2310;
+  --color-amber-100: #3b2d0d;
+  --color-amber-200: #5e4710;
+  --color-amber-600: #f0a020;
+  --color-amber-700: #fcd34d;
+  --color-amber-800: #fde08a;
+  --color-amber-900: #feefb8;
+  --color-amber-950: #fff8dc;
+  --color-sky-50: #0e2233;
+  --color-sky-100: #12304a;
+  --color-sky-200: #1d4a6d;
+  --color-sky-600: #3aa6e6;
+  --color-sky-700: #86cbf3;
+  --color-sky-800: #a9dcf8;
+  --color-sky-900: #cdecfc;
+  --color-violet-50: #382466;
+  --color-violet-100: #452f7b;
+  --color-violet-200: #5a459f;
+  --color-violet-600: #9285f2;
+  --color-violet-700: #b3a9f7;
+  --color-violet-800: #cac3fa;
+  --color-violet-900: #e0dcfc;
+}
+
+/* Borders, not shadows, define card edges in dark mode. */
+.dark .shadow-xs, .dark .shadow-sm, .dark .shadow, .dark .shadow-md,
+.dark .shadow-lg, .dark .shadow-xl, .dark .shadow-2xl { --tw-shadow: 0 0 #0000; }
+
+/*
+ * Design tokens (AgentCI "V1 Vision Type B" visual language).
+ * Neutrals use Tailwind's cool gray scale; the brand accent is a royal blue.
+ */
+@theme {
+  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+  --color-brand-50: #f1f5fe;
+  --color-brand-100: #e3eafd;
+  --color-brand-200: #c9d6fb;
+  --color-brand-300: #a2b8f7;
+  --color-brand-400: #7392f1;
+  --color-brand-500: #4f73ec;
+  --color-brand-600: #3b62e6;
+  --color-brand-700: #2f4fcf;
+  --color-brand-800: #2a41a6;
+  --color-brand-900: #1f2f73;
+
+  --color-positive: var(--success);
+  --color-canvas: var(--bg);
+  --color-surface: var(--surface);
+  --color-gray-200: var(--border);
+  --color-gray-500: var(--muted);
+  --color-gray-900: var(--text);
+  --color-brand-600: var(--accent);
+  --color-red-600: var(--destructive);
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-line: var(--ink-line);
+  --color-on-white: #111827;
+  --color-scrim: #030712;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-surface font-sans text-[14px] leading-5 text-gray-900 antialiased;
+  }
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-gray-200);
+  }
+  :focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--color-brand-500) 35%, transparent);
+    outline-offset: 1px;
+  }
+  input:focus,
+  textarea:focus {
+    outline: 3px solid color-mix(in srgb, var(--color-brand-500) 25%, transparent);
+    border-color: var(--color-brand-500);
+  }
+  input[type='range'] {
+    accent-color: var(--color-brand-600);
+  }
+}
+
+/* A scrollbar that is always visible (macOS otherwise hides it until you scroll). */
+@utility scroll-visible {
+  /* Firefox only: Chrome and Safari ignore the ::-webkit-scrollbar rules below if these are set. */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-gray-400) var(--color-gray-100);
+  }
+  &::-webkit-scrollbar {
+    width: 10px;
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--color-gray-100);
+    border-radius: 999px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--color-gray-400);
+    border-radius: 999px;
+    border: 2px solid var(--color-gray-100);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility eyebrow {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-gray-500);
+}

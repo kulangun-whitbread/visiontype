@@ -398,7 +398,7 @@ function SeasonBadgePill({ badge }: { badge: SeasonBadge }) {
   return <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', badge === 'Current' ? 'bg-brand-50 text-brand-700' : 'border border-gray-300 text-gray-600')}>{badge}</span>
 }
 
-function SeasonFilter({ selected, onChange }: { selected: string[]; onChange: (ids: string[]) => void }) {
+export function SeasonFilter({ selected, onChange }: { selected: string[]; onChange: (ids: string[]) => void }) {
   const { open, setOpen, wrap, trigger } = useMenu()
   const [place, setPlace] = useState({ top: 0, right: 0, maxH: 480, up: false })
   useEffect(() => {

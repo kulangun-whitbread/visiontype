@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpRight, Ban, BellRing, Building2, CalendarDays, ChevronDown, ChevronRight, Info, Check, Search, CircleCheck, Gauge, History, Link2, Loader2, Lock, Radio, ShieldAlert, SlidersHorizontal, Sparkles, TrendingUp, TriangleAlert, Undo2, X } from 'lucide-react'
 import { codeInfo, codeOrder, type AppState, type Code, type SetState } from '../data'
-import { awaitingText, approvalNeed, channels, clFor, effStatus, estateHotels, hash, inPortfolio, isMine, models, openHours, overBy, portfolioOf, regionImpact, who, recentMoves, sortChanges, WEMBLEY, type LogicChange, type LStatus, type Thresholds } from '../flow'
+import { awaitingText, approvalNeed, channels, clFor, effStatus, estateHotels, hash, inPortfolio, isMine, models, openHours, overBy, portfolioOf, regionImpact, scopeOf, who, recentMoves, sortChanges, WEMBLEY, type LogicChange, type LStatus, type Thresholds } from '../flow'
+import { addDays } from '../period'
+import { CURRENT_SEASON, MONTHS, seasonById } from '../seasons'
+import { SeasonFilter } from './Home'
 import { Badge, Button, Card, Pill, Segments, Sub, Tabs, Toggle, cx, inputCls } from '../components/ui'
 import { IntentStrip } from '../components/Intent'
 import { Columns } from '../components/charts'
@@ -56,10 +59,136 @@ export function DecisionStats({ st }: { st: AppState }) {
   )
 }
 
+type WhenMode = 'range' | 'season' | 'week'
+type Span = { start: string; end: string }
+
+const STORY_TODAY = '2026-12-14'
+
+function dayLabel(start: string, end: string) {
+  const [, ms, ds] = start.split('-').map(Number)
+  const [, me, de] = end.split('-').map(Number)
+  if (ms === me) return `${ds}–${de} ${MONTHS[ms - 1]}`
+  return `${ds} ${MONTHS[ms - 1]} – ${de} ${MONTHS[me - 1]}`
+}
+
+/** Financial weeks from FW40 of the year starting 2 Mar 2026. Monday 14 Dec 2026 is FW42. */
+function buildWeeks(): (Span & { id: string; label: string })[] {
+  const out: (Span & { id: string; label: string })[] = []
+  let cursor = addDays('2026-03-02', 39 * 7)
+  const push = (fy: number, fw: number) => {
+    const start = cursor
+    const end = addDays(start, 6)
+    cursor = addDays(end, 1)
+    out.push({ id: `${fy}-FW${fw}`, start, end, label: `FW${fw} · ${dayLabel(start, end)}` })
+  }
+  for (let fw = 40; fw <= 52; fw++) push(2026, fw)
+  for (let fw = 1; fw <= 6; fw++) push(2027, fw)
+  return out
+}
+
+const WEEKS = buildWeeks()
+const CURRENT_WEEK = WEEKS.find((w) => w.start <= STORY_TODAY && STORY_TODAY <= w.end) ?? WEEKS[0]
+
+function monIndex(name: string) {
+  const titled = name.slice(0, 1).toUpperCase() + name.slice(1, 3).toLowerCase()
+  return MONTHS.indexOf(titled)
+}
+
+/** The nights a decision covers, read from labels such as "Fri 18 – Sun 20 Dec" or "Next 14 days". */
+function decisionSpan(label: string): Span | null {
+  const next = label.match(/next\s+(\d+)\s+days/i)
+  if (next) return { start: STORY_TODAY, end: addDays(STORY_TODAY, Number(next[1]) - 1) }
+  const found = [...label.matchAll(/(\d{1,2})(?:\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?/gi)]
+  const named = [...found].reverse().find((m) => m[2])
+  if (!found.length || !named?.[2]) return null
+  const endMon = monIndex(named[2])
+  const startTok = found[0]
+  const endTok = found[found.length - 1]
+  const startMon = startTok[2] ? monIndex(startTok[2]) : endMon
+  const year = (mon: number) => (mon <= 1 ? 2027 : 2026)
+  const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  const startYear = year(startMon)
+  const endYear = endMon < startMon ? startYear + 1 : year(endMon)
+  const start = iso(startYear, startMon, Number(startTok[1]))
+  const end = iso(endYear, endMon, Number(endTok[1]))
+  return start <= end ? { start, end } : { start: end, end: start }
+}
+
+function overlaps(a: Span, b: Span) {
+  return a.start <= b.end && b.start <= a.end
+}
+
+function inWindow(c: LogicChange, bounds: Span | null) {
+  if (!bounds) return true
+  const span = decisionSpan(c.dates)
+  return !span || overlaps(span, bounds)
+}
+
+function inSeasons(c: LogicChange, ids: string[]) {
+  if (!ids.length) return true
+  const span = decisionSpan(c.dates)
+  if (!span) return true
+  return ids.some((id) => {
+    const season = seasonById.get(id)
+    return !!season && overlaps(span, { start: season.start, end: season.end })
+  })
+}
+
+/** Hotels the event touches, opened as a Workspace selection rather than a scenario. */
+function openImpacted(st: AppState, set: SetState, c: LogicChange) {
+  const known = new Set(estateHotels.map((h) => h.name))
+  const named = nearbyCluster(c).map((h) => h.name).filter((n) => known.has(n))
+  const extra = estateHotels.filter((h) => h.region === c.region && !named.includes(h.name)).slice(0, Math.max(0, 6 - named.length)).map((h) => h.name)
+  const names = [...new Set([...(known.has(c.hotel) ? [c.hotel] : []), ...named, ...extra])]
+  const hotel = estateHotels.find((h) => h.name === c.hotel)
+  set({
+    screen: 'workspace',
+    wsMode: 'explore',
+    reviseOf: null,
+    wsHotel: c.hotel,
+    wsPicked: names,
+    wsScope: names.length >= 2 ? [] : hotel ? scopeOf(hotel) : [],
+    wsReturn: { screen: 'approvals', selL: c.id },
+    wsFilter: { ...st.wsFilter, view: null, q: '', stats: [], tiers: [], segments: [], countries: [], regions: [], cities: [] },
+  })
+}
+
+function WhenFilter({ mode, onMode, from, to, onFrom, onTo, seasons, onSeasons, weekId, onWeek }: { mode: WhenMode; onMode: (m: WhenMode) => void; from: string; to: string; onFrom: (v: string) => void; onTo: (v: string) => void; seasons: string[]; onSeasons: (ids: string[]) => void; weekId: string; onWeek: (id: string) => void }) {
+  const modes: [WhenMode, string][] = [['range', 'Date range'], ['season', 'Season'], ['week', 'Financial week']]
+  return (
+    <div className="mb-3 flex flex-col gap-2">
+      <div className="flex h-8 rounded-lg border border-gray-200 bg-surface p-0.5" role="tablist" aria-label="Filter by when">
+        {modes.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => onMode(id)} className={cx('flex h-full flex-1 cursor-pointer items-center justify-center rounded-md px-1 text-[12px] font-medium whitespace-nowrap', mode === id ? 'bg-brand-50 text-brand-700' : 'text-gray-500 hover:text-gray-900')}>{label}</button>
+        ))}
+      </div>
+      {mode === 'range' && (
+        <span className="flex items-center gap-1.5 text-[13px] text-gray-500">
+          <input aria-label="From date" type="date" value={from} onChange={(e) => onFrom(e.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-800" />
+          <span aria-hidden="true">–</span>
+          <input aria-label="To date" type="date" value={to} onChange={(e) => onTo(e.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-800" />
+        </span>
+      )}
+      {mode === 'season' && <SeasonFilter selected={seasons} onChange={onSeasons} />}
+      {mode === 'week' && (
+        <select aria-label="Financial week" value={weekId} onChange={(e) => onWeek(e.target.value)} className="h-8 w-full cursor-pointer rounded-lg border border-gray-200 bg-surface px-2 text-[13px] font-medium text-gray-900">
+          {WEEKS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
+        </select>
+      )}
+    </div>
+  )
+}
+
 export default function Approvals({ st, set }: P) {
   const t = st.thresholds
   const me = who(st)
-  const list = st.lchanges.filter((c) => inPortfolio(c, st.portfolio))
+  const [when, setWhen] = useState<WhenMode>('range')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [seasons, setSeasons] = useState<string[]>([CURRENT_SEASON])
+  const [weekId, setWeekId] = useState(CURRENT_WEEK.id)
+  const bounds = when === 'range' ? (from && to ? { start: from <= to ? from : to, end: from <= to ? to : from } : null) : when === 'season' ? null : WEEKS.find((w) => w.id === weekId) ?? CURRENT_WEEK
+  const list = st.lchanges.filter((c) => inPortfolio(c, st.portfolio) && (when === 'season' ? inSeasons(c, seasons) : inWindow(c, bounds)))
   const { groups, labels } = decisionGroups(st)
   const [q, setQ] = useState('')
   const resolvedTab = st.lfilter === 'auto'
@@ -87,6 +216,7 @@ export default function Approvals({ st, set }: P) {
           <div className="mb-3 py-1">
             <StatusMenu<AppState['lfilter']> urgentKey="mine" value={st.lfilter} emphasise options={labels.map(([k, l, g]) => ({ k, l, g, n: list.filter(groups[k]).length }))} onChange={(k) => set({ lfilter: k, ...(k === 'auto' ? { selL: sortChanges(list.filter(groups.auto), 'time', st.clock).reverse()[0]?.id ?? st.selL } : {}) })} />
           </div>
+          <WhenFilter mode={when} onMode={setWhen} from={from} to={to} onFrom={setFrom} onTo={setTo} seasons={seasons} onSeasons={setSeasons} weekId={weekId} onWeek={setWeekId} />
           <label className="flex items-center gap-2 text-xs text-gray-500">
             Sort by
             <select value={st.lsort} onChange={(e) => set({ lsort: e.target.value as AppState['lsort'] })} className="h-7 cursor-pointer rounded-lg border border-gray-200 bg-surface px-2 text-xs font-medium text-gray-800">
@@ -349,7 +479,7 @@ function ActionArea({ c, st, set, es, mine, need, notify, approveCL, reject, wit
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => (isPm ? set({ approveOpen: true, ...(story && c.id === WEMBLEY && st.jstep < 2 ? { jstep: 2 } : {}) }) : approveCL())} icon={<Check />}>Approve</Button>
           <Button variant="outline" onClick={reject} icon={<X />}>Reject</Button>
-          <Button variant="outline" onClick={() => set({ screen: 'workspace', wsMode: 'compare', wsHotel: c.hotel, wsOption: 1, reviseOf: c.id, wsReturn: { screen: 'approvals', selL: c.id } })} icon={<SlidersHorizontal />}>Adjust</Button>
+          <Button variant="outline" onClick={() => openImpacted(st, set, c)} icon={<SlidersHorizontal />}>Adjust</Button>
           {!c.removal && <Button variant="outline" onClick={onRemove} icon={<Ban />}>Withdraw hotel</Button>}
           <Button variant="ghost" onClick={toLogic}>Edit decision logic</Button>
         </div>
@@ -724,7 +854,6 @@ function Expect({ c, brief, shown, fromP, toP, revenueV, occV, occS }: { c: Logi
 function NearbyPane({ c, onClose }: { c: LogicChange; onClose: () => void }) {
   const cluster = nearbyCluster(c)
   const [radius, setRadius] = useState(5)
-  const [mode, setMode] = useState<'hotel' | 'night'>('hotel')
   const [steps, setSteps] = useState<Record<string, number>>(() => Object.fromEntries(cluster.map((h) => [h.name, h.steps])))
   const [picked, setPicked] = useState<Set<string>>(() => new Set(cluster.filter((h) => h.km <= 2.5).map((h) => h.name)))
   const shown = cluster.filter((h) => h.km <= radius)
@@ -740,10 +869,6 @@ function NearbyPane({ c, onClose }: { c: LogicChange; onClose: () => void }) {
       <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 px-4 py-3">
         <span className="text-xs text-gray-500">Radius</span>
         {[1, 3, 5, 10].map((km) => <button key={km} type="button" onClick={() => setRadius(km)} className={cx('cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium', radius === km ? 'bg-gray-900 text-white' : 'bg-gray-100 text-gray-700')}>{km} km</button>)}
-        <span className="ml-auto flex rounded-lg bg-gray-100 p-0.5 text-xs">
-          <button type="button" onClick={() => setMode('night')} className={cx('cursor-pointer rounded-md px-2 py-1', mode === 'night' && 'bg-surface font-medium')}>By night</button>
-          <button type="button" onClick={() => setMode('hotel')} className={cx('cursor-pointer rounded-md px-2 py-1', mode === 'hotel' && 'bg-surface font-medium')}>By hotel</button>
-        </span>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         <div className="relative mx-auto mb-4 aspect-square max-h-52 rounded-xl bg-gray-50">
@@ -755,10 +880,7 @@ function NearbyPane({ c, onClose }: { c: LogicChange; onClose: () => void }) {
             return <span key={h.name} title={`${h.name}, ${h.km} km`} className={cx('absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full', picked.has(h.name) ? 'bg-emerald-600' : 'bg-gray-300')} style={{ left: `${50 + Math.cos(angle) * dist}%`, top: `${50 + Math.sin(angle) * dist}%` }} />
           })}
         </div>
-        {mode === 'night' ? (
-          <div className="flex flex-col gap-2">{nightPlan(c).map((night) => <NightTrack key={night.label} label={night.label} steps={night.steps} dir={night.dir} />)}</div>
-        ) : (
-          <div className="flex flex-col divide-y divide-gray-100">
+        <div className="flex flex-col divide-y divide-gray-100">
             {shown.map((h) => (
               <div key={h.name} className="flex items-center gap-3 py-2.5">
                 <input type="checkbox" aria-label={`Include ${h.name}`} checked={picked.has(h.name)} onChange={() => toggle(h.name)} className="size-4 cursor-pointer accent-emerald-600" />
@@ -772,7 +894,6 @@ function NearbyPane({ c, onClose }: { c: LogicChange; onClose: () => void }) {
             ))}
             {shown.length === 0 && <p className="py-6 text-center text-sm text-gray-500">No hotels inside {radius} km.</p>}
           </div>
-        )}
       </div>
       <div className="flex items-center justify-between border-t border-gray-200 px-4 py-3">
         <div className="text-[13px] text-gray-700"><b className="font-semibold tabular">{shown.filter((h) => picked.has(h.name)).length} of {cluster.length} hotels</b> · <span className={total >= 0 ? 'text-positive' : 'text-amber-800'}>{total >= 0 ? '+' : '−'}£{Math.abs(total)}k</span></div>
@@ -937,7 +1058,7 @@ function RejectDialog({ c, onClose, onConfirm }: { c: LogicChange; onClose: () =
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim/25 p-5" onClick={onClose}>
       <div className="w-full max-w-md rounded-xl border border-gray-200 bg-surface p-6 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="eyebrow">Reject pricing change</div>
-        <h2 className="mt-1 text-lg font-semibold text-gray-900">{c.hotel}: {c.from} to {c.to}</h2>
+        <h2 className="mt-1 text-lg font-semibold text-gray-900">{eventTitle(c)}</h2>
         <label className="mt-5 flex flex-col gap-1.5">
           <span className="text-[13px] font-medium text-gray-700">Reason <span className="text-red-600">*</span></span>
           <select value={reason} onChange={(e) => setReason(e.target.value)} className={cx(inputCls, 'cursor-pointer')}>

@@ -35,7 +35,7 @@ export default function Workspace({ st, set }: P) {
 
   return (
     <div className="flex flex-col gap-5">
-      {st.wsMode !== 'explore' && (
+      {(st.wsMode !== 'explore' || st.wsReturn) && (
         <button onClick={back} className="flex w-fit cursor-pointer items-center gap-1.5 text-[13px] font-medium text-brand-700 hover:underline"><ArrowLeft className="size-4" />Back</button>
       )}
       {revising && (

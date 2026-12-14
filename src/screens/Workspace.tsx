@@ -10,6 +10,8 @@ import { HotelSelection } from './HotelChooser'
 import { InsightsBlock, tones } from '../components/Insights'
 import { checksFor, discountLabel, mixOf, moveRange, resultFor, riskFor, summarise, targetOf, tierRow, type Discount, type Inputs, type HotelResult, type Moves, type Risk } from '../buildModel'
 import { hotelsPricedAboveDemand, segmentOf, segmentInfo, segments as allSegments, tradingFor, fmtPct, fmtPts, fmtRev, type Lens } from '../insights'
+import PeriodPicker from '../components/PeriodPicker'
+import { periodIsWeekly, periodLabel, periodRange, periodSeed, periodSlots } from '../period'
 
 type P = { st: AppState; set: SetState }
 
@@ -52,18 +54,7 @@ export default function Workspace({ st, set }: P) {
 
 /* --------------------------------- Explore --------------------------------- */
 
-const periods = ['Next 28 days', 'Jan 2027', 'Feb 2027', 'Mar 2027', 'Q1 2027', 'Summer 2027', '2027'] as const
-type Period = (typeof periods)[number]
 const statusOf = (gap: number) => (gap < -1 ? 'Behind plan' : gap > 1 ? 'Ahead of plan' : 'On plan')
-const periodSlots = (p: Period) =>
-  p === 'Next 28 days' ? ['14 Dec – 20 Dec', '21 Dec – 27 Dec', '28 Dec – 3 Jan', '4 Jan – 10 Jan']
-  : p === 'Jan 2027' ? ['1 Jan – 10 Jan', '11 Jan – 17 Jan', '18 Jan – 24 Jan', '25 Jan – 31 Jan']
-  : p === 'Feb 2027' ? ['1 Feb – 7 Feb', '8 Feb – 14 Feb', '15 Feb – 21 Feb', '22 Feb – 28 Feb']
-  : p === 'Mar 2027' ? ['1 Mar – 7 Mar', '8 Mar – 14 Mar', '15 Mar – 21 Mar', '22 Mar – 31 Mar']
-  : p === 'Q1 2027' ? ['Jan', 'Feb', 'Mar']
-  : p === 'Summer 2027' ? ['Jun', 'Jul', 'Aug']
-  : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const periodSeed = (p: Period) => periods.indexOf(p)
 
 const inPath = (h: EstateHotel, path: string[]) => path.every((v, i) => scopeOf(h)[i] === v)
 const countryOf = (h: EstateHotel) => h.country ?? 'United Kingdom'
@@ -188,10 +179,10 @@ function Explore({ st, set }: P) {
   const pool = estateHotels.filter((h) => inPortfolio(h, st.portfolio))
   const f = st.wsFilter
   const upd = (p: Partial<WsFilter>) => set({ wsFilter: { ...f, view: null, ...p } })
-  const period = f.period as Period, q = f.q
+  const period = f.period, q = f.q
   const tiers = new Set(f.tiers), stats = new Set(f.stats)
   const countrySel = new Set(countriesOf(f)), regions = new Set(f.regions), cities = new Set(f.cities)
-  const setPeriod = (v: Period) => upd({ period: v })
+  const setPeriod = (v: string) => upd({ period: v })
   const setQ = (v: string) => upd({ q: v })
   const setTiers = (v: Set<string>) => upd({ tiers: [...v] })
   const setStats = (v: Set<string>) => upd({ stats: [...v] })
@@ -264,9 +255,7 @@ function Explore({ st, set }: P) {
         <div ref={filtersRef} onScroll={checkFilters} className="scroll-visible flex max-h-[42vh] flex-col gap-4 overflow-y-scroll p-4">
           <div>
             <div className="eyebrow mb-1.5">Planning period</div>
-            <select aria-label="Planning period" value={period} onChange={(e) => setPeriod(e.target.value as Period)} className="h-9 w-full cursor-pointer rounded-lg border border-gray-200 bg-surface px-2.5 text-[13px] font-medium text-gray-900">
-              {periods.map((p) => <option key={p}>{p}</option>)}
-            </select>
+            <PeriodPicker value={period} onChange={setPeriod} />
           </div>
           <div>
             <div className="eyebrow mb-1.5">Country</div>
@@ -369,7 +358,7 @@ function whyReasons(h: EstateHotel, required: number): string[] {
   return out
 }
 
-function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; period: Period; onBuild: (names: string[], ruleId: string) => void }) {
+function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; period: string; onBuild: (names: string[], ruleId: string) => void }) {
   const h = hotelByName(st.wsHotel)
   const tier = tierOf(h)
   const seed = periodSeed(period)
@@ -395,11 +384,11 @@ function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; 
             <h2 className="text-[22px] font-semibold tracking-tight text-gray-900">{h.name}</h2>
             <Badge variant={h.gap < -1 ? 'destructive' : h.gap > 1 ? 'success' : 'neutral'} dot>{statusOf(h.gap)}</Badge>
           </div>
-          <div className="mt-1 flex items-center gap-2 text-sm text-gray-600">{h.region} · {period} · Current strategy <StrategyTag code={tier} /> · RevPAR vs plan <b className={cx('font-semibold', h.gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(h.gap)}</b></div>
+          <div className="mt-1 flex items-center gap-2 text-sm text-gray-600">{h.region} · {periodLabel(period)} · Current strategy <StrategyTag code={tier} /> · RevPAR vs plan <b className={cx('font-semibold', h.gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(h.gap)}</b></div>
         </div>
       </div>
 
-      <div className="mt-5"><InsightsBlock key={h.name + (st.wsLens ?? '') + (st.wsTab ?? '')} hotels={[h]} set={set} seed={h.name} lens0={st.wsLens} tab0={st.wsTab} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor(h.name + period, h.occ, h.gap, tier)} dates={period} showPast paired />} /></div>
+      <div className="mt-5"><InsightsBlock key={h.name + (st.wsLens ?? '') + (st.wsTab ?? '')} hotels={[h]} set={set} seed={h.name} lens0={st.wsLens} tab0={st.wsTab} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor(h.name + period, h.occ, h.gap, tier)} dates={periodRange(period) || periodLabel(period)} showPast paired />} /></div>
 
       <div className="mt-7 border-t border-gray-100 pt-7">
         <b className="text-sm font-semibold text-gray-900">Why it is {h.gap < 0 ? 'below' : 'above'} target</b>
@@ -409,7 +398,7 @@ function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; 
       </div>
 
       <div className="mt-7 border-t border-gray-100 pt-7">
-        <div className="text-sm font-semibold text-gray-900">{period === 'Next 28 days' || slots.length === 4 ? 'Week by week' : 'Month by month'}</div>
+        <div className="text-sm font-semibold text-gray-900">{periodIsWeekly(period) ? 'Week by week' : 'Month by month'}</div>
         <div className="mt-3 overflow-x-auto">
           <div className="min-w-[600px]">
             <div className="grid grid-cols-[1.1fr_2.6fr_.8fr_.9fr_56px] gap-x-8 border-y border-gray-200 bg-gray-50/80 px-3 py-2 eyebrow"><span>Period</span><span>Occupancy today vs forecast</span><span>Our rate</span><span>Comp median</span><span className="text-right">Gap</span></div>
@@ -483,7 +472,7 @@ const metricGrid = 'grid-cols-[minmax(0,1.6fr)_7.5rem_5.5rem_6.5rem]'
 const metricGridCount = 'grid-cols-[minmax(0,1.6fr)_3.5rem_7.5rem_5.5rem_6.5rem]'
 const metricTone = (n: number) => (n > 0 ? 'text-positive' : n < 0 ? 'text-red-600' : 'text-gray-600')
 
-function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segTitle, onBuild }: { set: SetState; segTitle?: string; hotels: EstateHotel[]; filtered: boolean; viewName?: string; scope: string[]; period: Period; drill: (path: string[], hotel?: string) => void; onBuild: (names: string[], ruleId: string) => void }) {
+function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segTitle, onBuild }: { set: SetState; segTitle?: string; hotels: EstateHotel[]; filtered: boolean; viewName?: string; scope: string[]; period: string; drill: (path: string[], hotel?: string) => void; onBuild: (names: string[], ruleId: string) => void }) {
   const level = scope.length
   const [tab, setTab] = useState<'table' | 'map'>('table')
   const [lens, setLens] = useState<Lens>('occ')
@@ -515,12 +504,12 @@ function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segT
         <div>
           <div className="eyebrow">{segTitle ? 'Location type' : filtered ? 'Filtered View' : scopeLevels[level]}</div>
           <h2 className="mt-0.5 text-[22px] font-semibold tracking-tight text-gray-900">{title}</h2>
-          <div className="mt-1 text-sm text-gray-600">{period} · {hotels.length} {hotels.length === 1 ? 'hotel' : 'hotels'}{filtered && !segTitle && ' · filtered'} · {below} behind plan · RevPAR vs plan <b className={cx('font-semibold', tradingFor(hotels).gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(tradingFor(hotels).gap)}</b></div>
+          <div className="mt-1 text-sm text-gray-600">{periodLabel(period)} · {hotels.length} {hotels.length === 1 ? 'hotel' : 'hotels'}{filtered && !segTitle && ' · filtered'} · {below} behind plan · RevPAR vs plan <b className={cx('font-semibold', tradingFor(hotels).gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(tradingFor(hotels).gap)}</b></div>
           {segTitle && <div className="mt-0.5 text-xs text-gray-500">{segmentInfo[segTitle as keyof typeof segmentInfo]}</div>}
         </div>
         {event && <span className="max-w-xs text-right text-xs text-gray-500">{event}</span>}
       </div>
-      <div className="mt-5"><InsightsBlock key={title + hotels.length} hotels={hotels} set={set} seed={title + period} lens0={lens} onLens={setLens} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor(areaTitle + period, occ, gap)} dates={`${period} · ${title}`} showPast={false} paired />} /></div>
+      <div className="mt-5"><InsightsBlock key={title + hotels.length} hotels={hotels} set={set} seed={title + period} lens0={lens} onLens={setLens} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor(areaTitle + period, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${title}`} showPast={false} paired />} /></div>
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="text-sm font-semibold text-gray-900">{childName} <span className="font-normal text-gray-500 tabular">{rows.length}</span></div>
@@ -551,7 +540,7 @@ function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segT
   )
 }
 
-function GroupView({ hotels, period, onClear, set, onBuild }: { hotels: EstateHotel[]; period: Period; onClear: () => void; set: SetState; onBuild: (names: string[], ruleId: string) => void }) {
+function GroupView({ hotels, period, onClear, set, onBuild }: { hotels: EstateHotel[]; period: string; onClear: () => void; set: SetState; onBuild: (names: string[], ruleId: string) => void }) {
   const avg = (f: (h: EstateHotel) => number) => hotels.reduce((s, h) => s + f(h), 0) / hotels.length
   const below = hotels.filter((h) => h.gap < -1).length
   const gap = avg((h) => h.gap)
@@ -564,13 +553,13 @@ function GroupView({ hotels, period, onClear, set, onBuild }: { hotels: EstateHo
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-[22px] font-semibold tracking-tight text-gray-900">{hotels.length} hotels selected</h2>
-          <div className="mt-1 text-sm text-gray-600">{period} · {[...new Set(hotels.map((h) => h.region))].join(', ')} · {below} behind plan · RevPAR vs plan <b className={cx('font-semibold', tradingFor(hotels).gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(tradingFor(hotels).gap)}</b></div>
+          <div className="mt-1 text-sm text-gray-600">{periodLabel(period)} · {[...new Set(hotels.map((h) => h.region))].join(', ')} · {below} behind plan · RevPAR vs plan <b className={cx('font-semibold', tradingFor(hotels).gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(tradingFor(hotels).gap)}</b></div>
         </div>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={onClear}>Clear selection</Button>
         </div>
       </div>
-      <div className="mt-5"><InsightsBlock key={"group" + hotels.map((h) => h.name).join()} hotels={hotels} set={set} seed={"selection" + period + hotels.length} lens0={lens} onLens={setLens} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor("selection" + period + hotels.length, occ, gap)} dates={`${period} · ${hotels.length} hotels`} showPast={false} paired />} /></div>
+      <div className="mt-5"><InsightsBlock key={"group" + hotels.map((h) => h.name).join()} hotels={hotels} set={set} seed={"selection" + period + hotels.length} lens0={lens} onLens={setLens} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor("selection" + period + hotels.length, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${hotels.length} hotels`} showPast={false} paired />} /></div>
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">Hotels <span className="font-normal text-gray-500 tabular">{hotels.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">

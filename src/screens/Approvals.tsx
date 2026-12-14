@@ -215,7 +215,6 @@ function Accordion({ title, meta, first, startOpen, children }: { title: string;
 
 function Detail({ c, st, set, meName }: P & { c: LogicChange; meName: string }) {
   const [toast, setToast] = useState('')
-  const [downside, setDownside] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [nearbyOpen, setNearbyOpen] = useState(false)
   const [includeNearby, setIncludeNearby] = useState(true)
@@ -254,7 +253,7 @@ function Detail({ c, st, set, meName }: P & { c: LogicChange; meName: string }) 
   const gapMkt = fromP - median
   const nights = nightsIn(c.dates)
   const brief = buildProposalBrief(c, fromP, toP)
-  const shown = downside ? brief.stressed : brief.central
+  const shown = brief.central
   const [revenueV] = splitParen(shown.profpar)
   const [occV, occS] = splitParen(shown.occ)
 
@@ -304,14 +303,20 @@ function Detail({ c, st, set, meName }: P & { c: LogicChange; meName: string }) 
 
         {c.removal ? <RemovalSummary c={c} /> : (
           <div className="-mt-2 border-b border-gray-200">
-            <Accordion title="Why this was flagged" first>
-              <Flagged c={c} visitMult={visitMult} occTo={occTo} ahead={ahead} up={up} occFrom={occFrom} compPct={compPct} median={median} gapMkt={gapMkt} />
-            </Accordion>
-            <Accordion title="Recommended by RMS" meta={`${brief.conf}% model confidence`} startOpen>
-              <Recommend c={c} brief={brief} fromP={fromP} toP={toP} includeNearby={includeNearby} onInclude={() => setIncludeNearby((v) => !v)} onNearby={() => setNearbyOpen(true)} downside={downside} onDownside={() => setDownside((v) => !v)} auto={auto} />
-            </Accordion>
+            <section className="pt-4">
+              <h3 className="text-[15px] font-semibold text-gray-900">Why this was flagged</h3>
+              <div className="pt-3 pb-6">
+                <Flagged c={c} visitMult={visitMult} occTo={occTo} ahead={ahead} up={up} occFrom={occFrom} compPct={compPct} median={median} gapMkt={gapMkt} />
+              </div>
+            </section>
+            <section className="border-t border-gray-200 pt-4">
+              <h3 className="text-[15px] font-semibold text-gray-900">Recommended</h3>
+              <div className="pt-3 pb-6">
+                <Recommend c={c} brief={brief} fromP={fromP} toP={toP} includeNearby={includeNearby} onInclude={() => setIncludeNearby((v) => !v)} onNearby={() => setNearbyOpen(true)} />
+              </div>
+            </section>
             <Accordion title="What to expect">
-              <Expect c={c} brief={brief} shown={shown} fromP={fromP} toP={toP} revenueV={revenueV} occV={occV} occS={occS} downside={downside} />
+              <Expect c={c} brief={brief} shown={shown} fromP={fromP} toP={toP} revenueV={revenueV} occV={occV} occS={occS} />
             </Accordion>
           </div>
         )}
@@ -586,7 +591,7 @@ function Flagged({ c, visitMult, occTo, ahead, up, occFrom, compPct, median, gap
   )
 }
 
-function Recommend({ c, brief, fromP, toP, includeNearby, onInclude, onNearby, downside, onDownside, auto }: { c: LogicChange; brief: ProposalBrief; fromP: number; toP: number; includeNearby: boolean; onInclude: () => void; onNearby: () => void; downside: boolean; onDownside: () => void; auto: boolean }) {
+function Recommend({ c, brief, fromP, toP, includeNearby, onInclude, onNearby }: { c: LogicChange; brief: ProposalBrief; fromP: number; toP: number; includeNearby: boolean; onInclude: () => void; onNearby: () => void }) {
   const move = dialMove(c)
   const nights = nightPlan(c)
   const cluster = nearbyCluster(c).filter((h) => h.km <= 5)
@@ -594,16 +599,13 @@ function Recommend({ c, brief, fromP, toP, includeNearby, onInclude, onNearby, d
     ? 'Dial up rate, most on Friday and Saturday'
     : move.dir === 'down' ? `Dial down rate across ${c.dates}` : move.dir === 'hold' ? 'Hold the current rate' : `Dial up rate across ${c.dates}`
   const body = c.id === WEMBLEY
-    ? 'A much more rate-aggressive strategy for the concert nights. Sunday moves one step, to protect non-concert leisure demand.'
+    ? 'Sunday rises less, to protect demand from guests who are not going to the concert.'
     : move.dir === 'down'
       ? `Lowers the rate from £${fromP} to £${toP} so bookings can catch up on the nights that are trailing.`
       : `Raises the rate from £${fromP} to £${toP} on the nights where demand is ahead of the current price.`
   return (
     <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="text-[13px] font-semibold text-emerald-800">Recommended by RMS</div>
-        {!auto && <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-gray-700">Model downside<Toggle on={downside} onClick={onDownside} label="Model downside risk" /></label>}
-      </div>
+      <div className="text-[13px] font-semibold text-emerald-800">{brief.conf}% model confidence</div>
       <h3 className="mt-2 text-[18px] font-semibold tracking-tight text-gray-900">{headline}</h3>
       <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-gray-700">{body}</p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-surface px-3 py-2.5">
@@ -614,38 +616,82 @@ function Recommend({ c, brief, fromP, toP, includeNearby, onInclude, onNearby, d
         <button type="button" onClick={onNearby} className="cursor-pointer text-[13px] font-medium text-brand-700 hover:underline">{includeNearby ? `${cluster.length} hotels within 5 km` : c.hotel} · Review hotels</button>
       </div>
       <div className="mt-4">
-        <div className="mb-2 flex justify-between text-[11px] text-gray-500"><span>Fill rooms</span><span>Push rate</span></div>
-        <div className="flex flex-col gap-2.5">
-          {nights.map((night) => <NightTrack key={night.label} label={night.label} steps={night.steps} dir={night.dir} />)}
-        </div>
-        <p className="mt-2 text-[11px] text-gray-500">Hollow dot is today. Filled dot is the recommendation. The dashed line is your approval limit. {brief.confLabel}.</p>
+        <DialChart nights={nights} />
       </div>
-      {downside && <p className="mt-3 text-xs leading-relaxed text-amber-900"><b className="font-semibold">Downside modelled:</b> {brief.stressed.note}</p>}
+    </div>
+  )
+}
+
+const DIAL_TODAY = 34
+const DIAL_LIMIT = 52
+
+function dialReach(dir: 'up' | 'down' | 'hold' | 'off', steps: number) {
+  if (dir === 'down') return Math.max(8, DIAL_TODAY - steps * 8)
+  if (dir === 'up') return Math.min(92, DIAL_TODAY + steps * 10)
+  return DIAL_TODAY
+}
+
+function stepText(dir: 'up' | 'down' | 'hold' | 'off', steps: number) {
+  if (dir === 'off') return 'Off sale'
+  if (dir === 'hold' || steps === 0) return 'Hold'
+  return `${dir === 'down' ? '−' : '+'}${steps} ${steps === 1 ? 'step' : 'steps'}`
+}
+
+function DialChart({ nights }: { nights: { label: string; steps: number; dir: 'up' | 'down' | 'hold' | 'off' }[] }) {
+  const ups = nights.filter((n) => n.dir === 'up').map((n) => dialReach(n.dir, n.steps))
+  const recAt = ups.length ? Math.max(...ups) : null
+  const labelAt = recAt == null ? null : recAt - DIAL_TODAY < 16 ? Math.min(86, recAt + 18) : recAt
+  return (
+    <div>
+      <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_6.25rem] gap-3">
+        <span />
+        <div className="relative h-4 text-[11px] text-gray-500">
+          <span className="absolute -translate-x-1/2" style={{ left: `${DIAL_TODAY}%` }}>Today</span>
+          {labelAt != null && <span className="absolute -translate-x-1/2 font-medium text-gray-700" style={{ left: `${labelAt}%` }}>Recommended</span>}
+        </div>
+        <span />
+      </div>
+      <div className="mt-1 flex flex-col gap-2.5">
+        {nights.map((night) => <NightTrack key={night.label} label={night.label} steps={night.steps} dir={night.dir} />)}
+      </div>
+      <div className="mt-1.5 grid grid-cols-[5.25rem_minmax(0,1fr)_6.25rem] gap-3 text-[11px]">
+        <span />
+        <div className="relative h-4">
+          <span className="absolute left-0 text-gray-500">← Fill rooms</span>
+          <span className="absolute -translate-x-1/2 font-medium text-amber-700" style={{ left: `${DIAL_LIMIT}%` }}>Approval limit</span>
+          <span className="absolute right-0 text-gray-500">Push rate →</span>
+        </div>
+        <span />
+      </div>
     </div>
   )
 }
 
 function NightTrack({ label, steps, dir }: { label: string; steps: number; dir: 'up' | 'down' | 'hold' | 'off' }) {
-  const today = 34
-  const reach = dir === 'down' ? Math.max(6, today - steps * 8) : Math.min(92, today + steps * 10)
-  const left = Math.min(today, reach)
-  const width = Math.abs(reach - today)
+  const reach = dialReach(dir, steps)
+  const left = Math.min(DIAL_TODAY, reach)
+  const width = Math.abs(reach - DIAL_TODAY)
+  const moved = dir === 'up' || dir === 'down'
+  const needs = dir === 'up' && reach > DIAL_LIMIT
   return (
-    <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-center gap-3">
-      <span className="text-[12px] text-gray-600">{label}</span>
+    <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_6.25rem] items-center gap-3">
+      <span className="text-[13px] text-gray-700">{label}</span>
       <div className="relative h-7">
         <div className="absolute inset-x-0 top-1/2 h-px bg-gray-200" />
-        <div className="absolute top-0 bottom-0 border-l border-dashed border-amber-400" style={{ left: '52%' }} title="Beyond your limit" />
-        <div className={cx('absolute top-1/2 h-1 -translate-y-1/2 rounded-full', dir === 'down' ? 'bg-amber-500' : 'bg-emerald-600')} style={{ left: `${left}%`, width: `${width}%` }} />
-        <span className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gray-400 bg-white" style={{ left: `${today}%` }} />
-        <span className={cx('absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full', dir === 'down' ? 'bg-amber-500' : 'bg-emerald-600')} style={{ left: `${reach}%` }} />
-        <span className="absolute top-1/2 left-[58%] -translate-y-1/2 text-[11px] font-medium text-gray-700">{dir === 'down' ? 'Dial down' : dir === 'hold' ? 'Hold' : 'Dial up'} {steps} {steps === 1 ? 'step' : 'steps'}</span>
+        <div className="absolute top-0 bottom-0 border-l border-dashed border-amber-400" style={{ left: `${DIAL_LIMIT}%` }} />
+        {moved && width > 0 && <div className={cx('absolute top-1/2 h-1 -translate-y-1/2 rounded-full', dir === 'down' ? 'bg-amber-500' : 'bg-emerald-600')} style={{ left: `${left}%`, width: `${width}%` }} />}
+        <span className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gray-400 bg-white" style={{ left: `${DIAL_TODAY}%` }} />
+        {moved && <span className={cx('absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white', dir === 'down' ? 'bg-amber-500' : 'bg-emerald-600')} style={{ left: `${reach}%` }} />}
+      </div>
+      <div className="text-right">
+        <div className="text-[13px] font-semibold text-gray-900 tabular">{stepText(dir, steps)}</div>
+        {needs && <div className="text-[12px] font-medium text-amber-700">Needs approval</div>}
       </div>
     </div>
   )
 }
 
-function Expect({ c, brief, shown, fromP, toP, revenueV, occV, occS, downside }: { c: LogicChange; brief: ProposalBrief; shown: ProposalBrief['central']; fromP: number; toP: number; revenueV: string; occV: string; occS?: string; downside: boolean }) {
+function Expect({ c, brief, shown, fromP, toP, revenueV, occV, occS }: { c: LogicChange; brief: ProposalBrief; shown: ProposalBrief['central']; fromP: number; toP: number; revenueV: string; occV: string; occS?: string }) {
   const up = c.delta >= 0
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
@@ -663,7 +709,7 @@ function Expect({ c, brief, shown, fromP, toP, revenueV, occV, occS, downside }:
         <p className="text-[11px] text-gray-500">Solid line is the recommendation. Dashed line is holding the current rate. {brief.approvalRisk}</p>
       </div>
       <div>
-        <div className={cx('text-[28px] leading-none font-semibold tracking-tight tabular', downside ? 'text-amber-800' : 'text-positive')}>{revenueV}</div>
+        <div className="text-[28px] leading-none font-semibold tracking-tight text-positive tabular">{revenueV}</div>
         <p className="mt-1 text-[13px] text-gray-600">Extra revenue vs holding. RevPAR {shown.revpar}.</p>
         <div className="mt-4 overflow-hidden rounded-lg border border-gray-200">
           <div className="grid grid-cols-4 bg-gray-50 px-3 py-2 text-[11px] font-medium text-gray-500"><span /><span>Hold</span><span>Approve</span><span>Effect</span></div>

@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronDown, ChevronUp, Plus, TriangleAlert } from 'lucide-react'
 import { codeInfo, codeOrder, conflictsList, enforceItems, limits, mixes, paramValue, params, roles, tierForRisk, type AppState, type Builder, type Change, type SetState } from '../data'
 import { AgentCard, Badge, Button, Card, Field, Pill, Row, Sub, Table, Toggle, cx, inputCls } from '../components/ui'
-import { CodeChip, StrategyTag } from './Estate'
+import { StrategyTag } from './Estate'
 
 type P = { st: AppState; set: SetState }
 
@@ -119,10 +119,7 @@ export function TierGuide() {
       <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {model.map((c) => (
           <div key={c} className="flex flex-col gap-2 rounded-xl border border-gray-200 p-4">
-            <div className="flex items-center gap-2">
-              <CodeChip code={c} big />
-              <b className="text-sm font-semibold text-gray-900">{codeInfo[c].label}</b>
-            </div>
+            <b className="text-sm font-semibold text-gray-900">{codeInfo[c].label}</b>
             <p className="text-[13px] leading-relaxed text-gray-700">{codeInfo[c].desc}</p>
             <p className="mt-auto border-t border-gray-100 pt-2 text-xs leading-relaxed text-gray-500">
               <b className="font-semibold text-gray-700">When to use:</b> {codeInfo[c].when}
@@ -131,10 +128,7 @@ export function TierGuide() {
         ))}
       </div>
       <div className="mt-3 flex flex-col gap-2 rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-4 sm:flex-row sm:items-start sm:gap-4">
-        <div className="flex flex-none items-center gap-2">
-          <CodeChip code="OFF" big />
-          <b className="text-sm font-semibold text-gray-900">{codeInfo.OFF.label}</b>
-        </div>
+        <b className="flex-none text-sm font-semibold text-gray-900">Off model</b>
         <div className="text-[13px] leading-relaxed text-gray-700">
           {codeInfo.OFF.desc} <span className="text-gray-500"><b className="font-semibold text-gray-700">When to use:</b> {codeInfo.OFF.when}</span>
         </div>
@@ -171,7 +165,7 @@ export function StrategyBuilder({ st, set }: P) {
   }
   const submit = () => {
     const { s, dS, dE } = newStrat('In review')
-    const ch: Change = { hotel: b.scope, title: `${b.name} strategy · ${dS}–${dE} Dec`, from: 'No strategy', to: `${codeInfo[tierForRisk(b.risk)].label} (${tierForRisk(b.risk)}), ${b.objective.toLowerCase()}`, risk: b.risk, by: 'You (John Smith)', route: b.risk >= 5 ? 'Head of Revenue' : 'Regional RM', status: 'Pending', checks: [[1, 'Passes rate sheet'], [1, `Floor £${b.floor}, cap £${b.cap} valid`], [1, 'Approver differs from creator']], why: `Risk level ${b.risk}.`, log: [['Now', 'Submitted by John Smith']], intended: b.objective, live: 'No strategy', type: 'Strategy', run: 'Overnight run', msgs: 120, origin: 'Insight: ' + (st.thread ? st.thread.name : b.name) }
+    const ch: Change = { hotel: b.scope, title: `${b.name} strategy · ${dS}–${dE} Dec`, from: 'No strategy', to: `${codeInfo[tierForRisk(b.risk)].label}, ${b.objective.toLowerCase()}`, risk: b.risk, by: 'You (John Smith)', route: b.risk >= 5 ? 'Head of Revenue' : 'Regional RM', status: 'Pending', checks: [[1, 'Passes rate sheet'], [1, `Floor £${b.floor}, cap £${b.cap} valid`], [1, 'Approver differs from creator']], why: `Risk level ${b.risk}.`, log: [['Now', 'Submitted by John Smith']], intended: b.objective, live: 'No strategy', type: 'Strategy', run: 'Overnight run', msgs: 120, origin: 'Insight: ' + (st.thread ? st.thread.name : b.name) }
     set({ strats: [...st.strats, s], order: [...st.order, st.strats.length], builder: false, changes: [...cs, ch], screen: 'changes', reviewTab: 'audit', cfilter: 'approval', selC: cs.length })
   }
 
@@ -208,7 +202,6 @@ export function StrategyBuilder({ st, set }: P) {
             <div className="flex items-baseline justify-between gap-3">
               <b className="text-sm font-semibold text-gray-900">Strategy tier</b>
               <span className="flex items-center gap-2 text-[17px] font-semibold tracking-tight text-gray-900">
-                <CodeChip code={tierForRisk(b.risk)} big />
                 {codeInfo[tierForRisk(b.risk)].label}
               </span>
             </div>
@@ -216,7 +209,7 @@ export function StrategyBuilder({ st, set }: P) {
             <input type="range" min={1} max={6} step={1} value={b.risk} onChange={(e) => upd({ risk: +e.target.value })} className="w-full" aria-label="Strategy tier" />
             <div className="mt-1 grid grid-cols-6 text-center text-[11px] font-medium text-gray-500">
               {codeOrder.slice(0, 6).map((c) => (
-                <span key={c} className={cx(tierForRisk(b.risk) === c && 'text-brand-700')}>{c}</span>
+                <span key={c} className={cx('leading-tight', tierForRisk(b.risk) === c && 'text-brand-700')}>{codeInfo[c].label}</span>
               ))}
             </div>
             <div className="mt-3 rounded-lg bg-gray-50 p-3 text-xs leading-relaxed text-gray-600">

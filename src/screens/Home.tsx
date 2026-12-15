@@ -1,13 +1,13 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, BellRing, Check, ChevronDown, ChevronRight, Minus, Search, TriangleAlert, X } from 'lucide-react'
+import { Fragment, useState, type ReactNode } from 'react'
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, BellRing, ChevronRight, Search, TriangleAlert, X } from 'lucide-react'
 import type { AppState, SetState } from '../data'
-import { ABERDEEN, hash, approvalNeed, estateHotels, impactedHotels, inPortfolio, intentShort, isMine, openHours, portfolioOf, recentMoves, sortChanges, WEMBLEY, type LogicChange } from '../flow'
+import { ABERDEEN, hash, effStatus, estateHotels, impactedHotels, inPortfolio, intentShort, isMine, openHours, portfolioOf, sortChanges, WEMBLEY, type LogicChange } from '../flow'
 import { Badge, Card, cx } from '../components/ui'
-import { useMenu } from '../components/useMenu'
+import PeriodPicker from '../components/PeriodPicker'
 import { StackedBar } from '../components/charts'
-import { fmtPct, fmtPts, flexStateOf, occStateOf, offModelOf, paceStateOf, segmentRows, type Segment, type SegmentRow } from '../insights'
+import { fmtPct, fmtPts, segmentRows, type Segment, type SegmentRow } from '../insights'
 import { SITE_NIGHT_WINDOW, segmentDummy, type DummyGroup, type DummyGroupId } from '../segmentDummy'
-import { CURRENT_SEASON, NEXT_SEASON, seasonGroups, seasonWindow, type SeasonBadge, type SeasonGroup } from '../seasons'
+import { periodNights } from '../period'
 import { ragDot, strategyReviewFor, verdictFor, verdictTone } from './Review'
 
 type P = { st: AppState; set: SetState }
@@ -119,13 +119,6 @@ function Overview({ st, set }: P) {
   const pool = estateHotels.filter((h) => inPortfolio(h, k))
   const ahead = pool.filter((h) => h.gap > 1).length, behind = pool.filter((h) => h.gap < -1).length, on = pool.length - ahead - behind
   const scale = pf.hotels / pool.length
-  const marks = pool.map(offModelOf)
-  const shown = (n: number) => (pool.length ? Math.round(n * scale) : 0)
-  const volN = shown(marks.filter((m) => m.volume).length)
-  const rateN = shown(marks.filter((m) => m.rate).length)
-  const offPct = pool.length ? Math.round((marks.filter((m) => m.volume || m.rate).length / pool.length) * 100) : 0
-  const hotelsN = shown(pool.length)
-
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
       <ChangesSection st={st} set={set} />
@@ -147,10 +140,12 @@ function Overview({ st, set }: P) {
             </div>
           ))}
           <div className="flex flex-col gap-1 rounded-xl border border-gray-200 bg-surface p-3.5">
-            <span className="eyebrow">Off model</span>
-            <span className="text-[22px] leading-none font-semibold tracking-tight text-gray-900 tabular">{offPct}%</span>
-            <span className="text-xs text-gray-500">{volN + rateN} of {hotelsN} hotels adjusted</span>
-            <span className="text-xs text-gray-500">{volN} volume · {rateN} rate</span>
+            <span className="eyebrow">Off model adjusted</span>
+            <span className="flex items-baseline gap-2">
+              <span className="text-[22px] leading-none font-semibold tracking-tight text-gray-900 tabular">40%</span>
+              <span className="text-xs font-normal text-gray-500 tabular">372/932 hotels</span>
+            </span>
+            <span className="text-xs font-normal text-gray-500">Volume: 286 · Rate: 86</span>
           </div>
         </div>
       </section>
@@ -199,8 +194,7 @@ function ChangesSection({ st, set }: P) {
     })
   const onTsort = (k: SortKey) => setTsort((s0) => (s0.k === k ? { k, dir: (s0.dir * -1) as 1 | -1 } : { k, dir: k === 'event' ? 1 : -1 }))
   const tcols = 'grid-cols-[minmax(0,1.2fr)_minmax(0,1.1fr)_minmax(0,1.3fr)_104px_64px]'
-  const auto4w = recentMoves.filter((m) => approvalNeed(m, t) === 'none').length
-  const auto24 = Math.round(auto4w / 17)
+  const autoDay = list.filter((c) => effStatus(c, t) === 'auto' && c.hrs < 24).slice(0, 31)
   const open = (c: LogicChange, filter: AppState['lfilter'] | 'tracked') => {
     const p: Partial<AppState> = filter === 'tracked' ? { screen: 'changes', reviewTab: 'status', rfilter: 'tracked', selR: c.id } : { screen: 'approvals', selL: c.id, lfilter: filter, approveOpen: false }
     if (c.id === WEMBLEY && st.journey === 2 && st.jstep === 0) p.jstep = 1
@@ -214,7 +208,7 @@ function ChangesSection({ st, set }: P) {
         <h2 className="text-[19px] font-semibold tracking-tight text-gray-900">Pricing changes</h2>
       </div>
       <div className="relative h-[480px] xl:h-auto xl:min-h-0 xl:flex-1"><Card className="absolute inset-0 flex flex-col p-5">
-        <div className="flex-none self-start"><Seg items={[['pending', <>Needs my approval <span className="rounded-md bg-red-600 px-1.5 text-xs leading-5 font-semibold text-white tabular">{allMine.length}</span></>], ['tracked', <>Tracked <span className={cx('rounded-md px-1.5 text-xs leading-5 font-semibold tabular', tab === 'tracked' ? 'bg-brand-100 text-brand-700' : 'bg-gray-100 text-gray-700')}>{trackedList.length}</span></>], ['auto', 'Auto-applied']]} value={tab} onChange={setTab} /></div>
+        <div className="flex-none self-start"><Seg items={[['pending', <>Needs my approval <span className="rounded-md bg-red-600 px-1.5 text-xs leading-5 font-semibold text-white tabular">{allMine.length}</span></>], ['tracked', <>Tracked <span className={cx('rounded-md px-1.5 text-xs leading-5 font-semibold tabular', tab === 'tracked' ? 'bg-brand-100 text-brand-700' : 'bg-gray-100 text-gray-700')}>{trackedList.length}</span></>], ['auto', <>Auto-applied <span className={cx('rounded-md px-1.5 text-xs leading-5 font-semibold tabular', tab === 'auto' ? 'bg-brand-100 text-brand-700' : 'bg-gray-100 text-gray-700')}>{autoDay.length}</span></>]]} value={tab} onChange={setTab} /></div>
 
         <div className="-mx-2 mt-1 min-h-0 flex-1 overflow-y-auto px-2">
         {tab === 'pending' && (mine.length === 0 ? (
@@ -290,17 +284,27 @@ function ChangesSection({ st, set }: P) {
         )}
 
         {tab === 'auto' && (
-          <div className="mt-4">
-            <div className="text-[13px] text-gray-500">Applied by your decision logic without needing approval</div>
-            <div className="mt-3 flex gap-10">
-              {[['Past 24 hours', auto24], ['Past 4 weeks', auto4w]].map(([l, v]) => (
-                <div key={l}>
-                  <div className="text-[26px] leading-none font-semibold tracking-tight text-gray-900 tabular">{v}</div>
-                  <div className="mt-1 text-xs text-gray-500">{l}</div>
-                </div>
-              ))}
+          <div className="mt-3">
+            <div className="pb-2 text-[13px] text-gray-500">Past 24 hours. 100 more from the past 4 weeks are under Resolved by engine in Decisions.</div>
+            <div className={cx('sticky top-0 z-10 grid items-center gap-3 border-b border-gray-100 bg-surface pt-2 pb-2', cols)}>
+              <span className="eyebrow pl-1">Event Spike</span>
+              <span className="eyebrow text-right">Suggested Push</span>
+              <span className="eyebrow text-right">Impacted</span>
+              <span className="eyebrow text-right">Applied</span>
+              <span className="sr-only">Action</span>
             </div>
-            <div className="mt-5"><StackedBar segs={[{ label: 'Towards rate', value: 61, tone: 'bg-amber-400' }, { label: 'Towards volume', value: 39, tone: 'bg-sky-400' }]} /></div>
+            {autoDay.map((c) => (
+              <button key={c.id} onClick={() => open(c, 'auto')} className={cx('grid w-full cursor-pointer items-center gap-3 border-b border-gray-100 py-2.5 text-left text-sm last:border-b-0 hover:bg-gray-50', cols)}>
+                <span className="min-w-0 pl-1">
+                  <span className="block truncate font-medium text-gray-900">{eventTitle(c)}</span>
+                  <span className="block truncate text-xs text-gray-500" title={c.hotel}>{stayLine(c)}</span>
+                </span>
+                <span className="text-right font-normal text-gray-900">{suggestedMove(c)}</span>
+                <span className="text-right font-normal text-gray-900 tabular">{impactedHotels(c.id)} hotels</span>
+                <span className="text-right text-gray-500 tabular">{openHours(c, st.clock)}h</span>
+                <span className="flex items-center justify-end gap-0.5 pr-1 text-[13px] font-medium text-brand-700">Review <ChevronRight className="size-4" aria-hidden /></span>
+              </button>
+            ))}
           </div>
         )}
         </div>
@@ -310,8 +314,6 @@ function ChangesSection({ st, set }: P) {
 }
 
 /* -------------------------------- Performance ------------------------------ */
-
-const relative = [3, 5, 10, 50, 100, 365]
 
 const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 const nightsFmt = (n: number) => n.toLocaleString('en-GB')
@@ -373,106 +375,7 @@ function LineFigure({ primary, secondary, direction, label }: { primary: string;
   )
 }
 
-type PerfMode = 'rel' | 'range' | 'season'
-
-function nightsOf(mode: PerfMode, days: number, from: string, to: string, seasonNights: number) {
-  if (mode === 'rel') return days
-  if (mode === 'season') return seasonNights
-  const a = new Date(`${from}T00:00:00Z`).getTime()
-  const b = new Date(`${to}T00:00:00Z`).getTime()
-  if (Number.isNaN(a) || Number.isNaN(b)) return days
-  return Math.max(1, Math.round(Math.abs(b - a) / 86400000) + 1)
-}
-
-function CheckBox({ state }: { state: 'on' | 'off' | 'some' }) {
-  const on = state !== 'off'
-  return (
-    <span className={cx('flex size-4 flex-none items-center justify-center rounded-[4px] border', on ? 'border-brand-600 bg-brand-600 text-white' : 'border-gray-300 bg-surface')}>
-      {state === 'on' && <Check className="size-3" strokeWidth={3} />}
-      {state === 'some' && <Minus className="size-3" strokeWidth={3} />}
-    </span>
-  )
-}
-
-function SeasonBadgePill({ badge }: { badge: SeasonBadge }) {
-  return <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', badge === 'Current' ? 'bg-brand-50 text-brand-700' : 'border border-gray-300 text-gray-600')}>{badge}</span>
-}
-
-export function SeasonFilter({ selected, onChange }: { selected: string[]; onChange: (ids: string[]) => void }) {
-  const { open, setOpen, wrap, trigger } = useMenu()
-  const [place, setPlace] = useState({ top: 0, right: 0, maxH: 480, up: false })
-  useEffect(() => {
-    if (!open) return
-    const placeIt = () => {
-      const r = trigger.current?.getBoundingClientRect()
-      if (!r) return
-      const below = window.innerHeight - r.bottom - 16
-      const above = r.top - 16
-      const up = below < 320 && above > below
-      setPlace({ top: up ? r.top : r.bottom, right: window.innerWidth - r.right, maxH: Math.max(240, Math.min(520, up ? above : below)), up })
-    }
-    placeIt()
-    window.addEventListener('resize', placeIt)
-    window.addEventListener('scroll', placeIt, true)
-    return () => { window.removeEventListener('resize', placeIt); window.removeEventListener('scroll', placeIt, true) }
-  }, [open, trigger])
-  const picked = new Set(selected)
-  const win = seasonWindow(selected)
-  const same = (ids: string[]) => ids.length === selected.length && ids.every((id) => picked.has(id))
-  const toggle = (id: string) => onChange(picked.has(id) ? selected.filter((x) => x !== id) : [...selected, id])
-  const toggleGroup = (group: SeasonGroup) => {
-    const ids = group.items.map((s) => s.id)
-    const all = ids.every((id) => picked.has(id))
-    onChange(all ? selected.filter((id) => !ids.includes(id)) : [...new Set([...selected, ...ids])])
-  }
-  return (
-    <div ref={wrap} className="relative">
-      <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-surface px-2.5 text-[13px] hover:border-gray-300">
-        <span className="text-gray-500">Season</span>
-        <span className="font-medium text-gray-900">{win.summary}</span>
-        <ChevronDown className={cx('size-4 text-gray-500 transition-transform', open && 'rotate-180')} />
-      </button>
-      {open && (
-        <div role="dialog" aria-label="Season" className="z-30 flex w-[420px] flex-col overflow-hidden rounded-xl border border-gray-200 bg-surface shadow-lg" style={{ position: 'fixed', right: place.right, maxHeight: place.maxH, ...(place.up ? { bottom: window.innerHeight - place.top + 8 } : { top: place.top + 8 }) }}>
-          <div className="flex gap-2 border-b border-gray-100 p-3">
-            <button type="button" onClick={() => onChange([CURRENT_SEASON])} className={cx('h-8 cursor-pointer rounded-full border px-3 text-[13px] font-medium', same([CURRENT_SEASON]) ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 text-gray-700 hover:border-gray-300')}>Current season</button>
-            <button type="button" onClick={() => onChange([NEXT_SEASON])} className={cx('h-8 cursor-pointer rounded-full border px-3 text-[13px] font-medium', same([NEXT_SEASON]) ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 text-gray-700 hover:border-gray-300')}>Next season</button>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            {seasonGroups.map((group) => {
-              const ids = group.items.map((s) => s.id)
-              const n = ids.filter((id) => picked.has(id)).length
-              const state = n === 0 ? 'off' : n === ids.length ? 'on' : 'some'
-              return (
-                <div key={group.id}>
-                  <button type="button" role="checkbox" aria-checked={state === 'some' ? 'mixed' : state === 'on'} onClick={() => toggleGroup(group)} className="flex w-full cursor-pointer items-center gap-3 bg-gray-50 px-3 py-2.5 text-left">
-                    <CheckBox state={state} />
-                    <span className="font-semibold text-gray-900">{group.label}</span>
-                    <span className="ml-auto text-xs text-gray-500">{group.items.length} {group.items.length === 1 ? 'season' : 'seasons'}</span>
-                  </button>
-                  {group.items.map((item) => (
-                    <button key={item.id} type="button" role="checkbox" aria-checked={picked.has(item.id)} onClick={() => toggle(item.id)} className="flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 pl-8 text-left hover:bg-gray-50">
-                      <CheckBox state={picked.has(item.id) ? 'on' : 'off'} />
-                      <span className="w-14 font-semibold text-gray-900">{item.code}</span>
-                      <span className="text-sm text-gray-500">{item.range}</span>
-                      {item.badge && <span className="ml-auto"><SeasonBadgePill badge={item.badge} /></span>}
-                    </button>
-                  ))}
-                </div>
-              )
-            })}
-          </div>
-          <div className="flex items-center justify-between gap-3 border-t border-gray-200 px-3 py-2.5">
-            <span className="text-[13px] text-gray-600">{win.label}</span>
-            <button type="button" onClick={() => onChange([])} className="cursor-pointer text-[13px] font-medium text-brand-700 hover:underline">Clear</button>
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Zero on the default 10-night window, so those figures stay the trading position. Other windows shift them. */
+/** Zero on the default window, so those figures stay the trading position. A chosen period shifts them. */
 function swing(segment: string, period: string, span: number) {
   if (period === 'd10') return 0
   return ((hash(segment + '|' + period) % 1000) / 999 - 0.5) * span
@@ -487,7 +390,7 @@ function moneyGap(thousands: number) {
 }
 
 function windowOf(row: SegmentRow, period: string, nights: number) {
-  const s = (span: number) => swing(row.segment, period, span)
+  const s = (span: number) => swing(row.segment, period || 'd10', span)
   const revPct = Math.round((row.t.gap + s(2.4)) * 10) / 10
   const avg = row.hotels.reduce((sum, hotel) => sum + hotel.revpar, 0) / row.hotels.length
   const revK = (avg * 46 * row.hotels.length * nights * revPct) / 100 / 1000
@@ -498,17 +401,29 @@ function windowOf(row: SegmentRow, period: string, nights: number) {
   return { revPct, revK, otb, occGap, flex, pace }
 }
 
-function occDir(pts: number): Direction {
-  const state = occStateOf(pts)
-  return state === 'Ahead' ? 'up' : state === 'Behind' ? 'down' : 'flat'
+/** About 45% behind, 5% flat and 50% ahead, without turning the strongest and weakest results around. */
+function balanceMix(items: { m: ReturnType<typeof windowOf> }[]) {
+  const keys = ['revPct', 'occGap', 'flex', 'pace'] as const
+  const cells = items.flatMap((item, i) => keys.map((k) => ({ i, k, n: item.m[k] })))
+  cells.sort((a, b) => a.n - b.n || a.i - b.i)
+  const redN = Math.round(cells.length * 0.45)
+  const flatN = Math.round(cells.length * 0.05)
+  cells.forEach((cell, rank) => {
+    const m = items[cell.i].m
+    if (rank < redN) {
+      if (cell.n >= 0) m[cell.k] = -0.4
+    } else if (rank < redN + flatN) {
+      m[cell.k] = 0
+    } else if (cell.n <= 0) {
+      m[cell.k] = Math.round((Math.abs(cell.n) + 0.4) * 10) / 10
+    }
+    if (cell.k === 'revPct' && m.revPct !== cell.n && cell.n !== 0) m.revK = (m.revK / cell.n) * m.revPct
+    else if (cell.k === 'revPct' && m.revPct === 0) m.revK = 0
+  })
 }
-function flexDir(pct: number): Direction {
-  const state = flexStateOf(pct)
-  return state === 'Up' ? 'up' : state === 'Back' ? 'down' : 'flat'
-}
-function paceDir(pts: number): Direction {
-  const state = paceStateOf(pts)
-  return state === 'Gaining' ? 'up' : state === 'Falling' ? 'down' : 'flat'
+
+function signedDir(n: number): Direction {
+  return n > 0 ? 'up' : n < 0 ? 'down' : 'flat'
 }
 
 function PerfSort({ k, label, hint, sort, onSort, className }: { k: PerfKey; label: string; hint?: string; sort: { k: PerfKey; dir: 1 | -1 }; onSort: (k: PerfKey) => void; className?: string }) {
@@ -525,21 +440,16 @@ function PerfSort({ k, label, hint, sort, onSort, className }: { k: PerfKey; lab
 /** Location types only. Each heading sorts the rows, and the window changes the four figures. */
 function PerformanceSection({ st, set }: P) {
   const [sort, setSort] = useState<{ k: PerfKey; dir: 1 | -1 }>({ k: 'revenue', dir: 1 })
-  const [mode, setMode] = useState<PerfMode>('rel')
-  const [days, setDays] = useState(10)
-  const [from, setFrom] = useState('2026-12-14')
-  const [to, setTo] = useState('2026-12-31')
-  const [seasons, setSeasons] = useState<string[]>([CURRENT_SEASON])
+  const [period, setPeriod] = useState('')
   const [openSeg, setOpenSeg] = useState<Segment | null>(null)
 
-  const season = seasonWindow(seasons)
-  const period = mode === 'rel' ? `d${days}` : mode === 'range' ? `${from}-${to}` : `s:${[...seasons].sort().join(',')}`
-  const nights = nightsOf(mode, days, from, to, season.nights)
+  const nights = periodNights(period)
   const rows = segmentRows(estateHotels.filter((h) => inPortfolio(h, st.portfolio)))
   const onSort = (k: PerfKey) => setSort((s) => (s.k === k ? { k, dir: (s.dir * -1) as 1 | -1 } : { k, dir: k === 'segment' ? 1 : -1 }))
   const shownSeg = rows
     .map((row) => ({ row, m: windowOf(row, period, nights) }))
-    .sort((a, b) => {
+  balanceMix(shownSeg)
+  shownSeg.sort((a, b) => {
       const pick = (item: { row: SegmentRow; m: ReturnType<typeof windowOf> }) => (sort.k === 'segment' ? item.row.segment : sort.k === 'revenue' ? item.m.revPct : sort.k === 'occ' ? item.m.occGap : sort.k === 'flex' ? item.m.flex : item.m.pace)
       const x = pick(a), y = pick(b)
       return (x < y ? -1 : x > y ? 1 : a.row.segment.localeCompare(b.row.segment)) * sort.dir
@@ -552,19 +462,12 @@ function PerformanceSection({ st, set }: P) {
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-[19px] font-semibold tracking-tight text-gray-900">Performance</h2>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-          <Seg items={[['rel', 'From now'], ['range', 'Date range'], ['season', 'Season']]} value={mode} onChange={setMode} />
-          {mode === 'rel' ? (
-            <Seg items={relative.map((d) => [d, `${d}d`] as [number, string])} value={days} onChange={setDays} />
-          ) : mode === 'range' ? (
-            <span className="flex items-center gap-1.5 text-[13px] text-gray-500">
-              <input aria-label="From date" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-800" />–
-              <input aria-label="To date" type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-8 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-800" />
-            </span>
-          ) : (
-            <SeasonFilter selected={seasons} onChange={setSeasons} />
-          )}
-          <button onClick={explore} className="flex h-8 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-brand-700 hover:bg-brand-50">View all in Workspace <ArrowRight className="size-4" /></button>
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
+          <div className="flex items-center gap-2">
+            <span className="eyebrow">Planning period</span>
+            <div className="w-64"><PeriodPicker value={period} onChange={setPeriod} /></div>
+          </div>
+          <button onClick={explore} className="flex h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-brand-700 hover:bg-brand-50">View all in Workspace <ArrowRight className="size-4" /></button>
         </div>
       </div>
 
@@ -593,7 +496,6 @@ function PerformanceSection({ st, set }: P) {
               const also = parts.filter((group) => !group.contradiction).map((group) => group.id === 'issue'
                 ? `${nightsFmt(group.siteNights)} site nights are not a pricing issue${group.hotels ? ` (${group.hotels} ${group.hotels === 1 ? 'hotel' : 'hotels'})` : ''}`
                 : `${nightsFmt(group.siteNights)} consistent with the segment`).join(' · ')
-              const revDir = m.revPct >= 0.4 ? 'up' : m.revPct <= -0.4 ? 'down' : 'flat'
               return (
                 <Fragment key={segment}>
                   <button type="button" aria-expanded={openRow} onClick={() => setOpenSeg(openRow ? null : segment)} className="col-span-full grid cursor-pointer grid-cols-subgrid items-center border-b border-gray-100 py-2.5 text-left text-sm hover:bg-gray-50">
@@ -601,10 +503,10 @@ function PerformanceSection({ st, set }: P) {
                       <span className="block truncate font-medium text-gray-900">{segment}</span>
                       <span className="block truncate text-[11px] text-gray-500">{hotels.length} {hotels.length === 1 ? 'hotel' : 'hotels'}</span>
                     </span>
-                    <LineFigure primary={moneyGap(m.revK)} secondary={fmtPct(m.revPct)} direction={revDir} label={revDir === 'up' ? 'Ahead' : revDir === 'down' ? 'Behind' : 'On track'} />
-                    <LineFigure primary={`${m.otb}%`} secondary={fmtPts(m.occGap)} direction={occDir(m.occGap)} label={occStateOf(m.occGap)} />
-                    <LineFigure primary={fmtPct(m.flex)} direction={flexDir(m.flex)} label={flexStateOf(m.flex) === 'Back' ? 'Down' : flexStateOf(m.flex)} />
-                    <LineFigure primary={fmtPts(m.pace)} direction={paceDir(m.pace)} label={paceStateOf(m.pace)} />
+                    <LineFigure primary={moneyGap(m.revK)} secondary={fmtPct(m.revPct)} direction={signedDir(m.revPct)} label={m.revPct > 0 ? 'Ahead' : m.revPct < 0 ? 'Behind' : 'On track'} />
+                    <LineFigure primary={`${m.otb}%`} secondary={fmtPts(m.occGap)} direction={signedDir(m.occGap)} label={m.occGap > 0 ? 'Ahead' : m.occGap < 0 ? 'Behind' : 'On track'} />
+                    <LineFigure primary={fmtPct(m.flex)} direction={signedDir(m.flex)} label={m.flex > 0 ? 'Up' : m.flex < 0 ? 'Down' : 'Flat'} />
+                    <LineFigure primary={fmtPts(m.pace)} direction={signedDir(m.pace)} label={m.pace > 0 ? 'Gaining' : m.pace < 0 ? 'Falling' : 'Steady'} />
                     <ChevronRight className={cx('size-4 justify-self-end text-gray-400 transition-transform', openRow && 'rotate-90')} />
                   </button>
                   {openRow && (conflicts.length > 0 || also) && (

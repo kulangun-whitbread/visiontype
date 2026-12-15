@@ -1,17 +1,14 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpRight, Ban, BellRing, Building2, CalendarDays, ChevronDown, ChevronRight, Info, Check, Search, CircleCheck, Gauge, History, Link2, Loader2, Lock, Radio, ShieldAlert, SlidersHorizontal, Sparkles, TrendingUp, TriangleAlert, Undo2, X } from 'lucide-react'
-import { codeInfo, codeOrder, type AppState, type Code, type SetState } from '../data'
+import { codeOrder, strategyLabel, type AppState, type Code, type SetState } from '../data'
 import { awaitingText, approvalNeed, channels, clFor, effStatus, estateHotels, hash, inPortfolio, isMine, models, openHours, overBy, portfolioOf, regionImpact, scopeOf, who, recentMoves, sortChanges, WEMBLEY, type LogicChange, type LStatus, type Thresholds } from '../flow'
-import { addDays } from '../period'
-import { CURRENT_SEASON, MONTHS, seasonById } from '../seasons'
-import { SeasonFilter } from './Home'
+import { periodMatchesLabel } from '../period'
+import PeriodPicker from '../components/PeriodPicker'
 import { Badge, Button, Card, Pill, Segments, Sub, Tabs, Toggle, cx, inputCls } from '../components/ui'
 import { IntentStrip } from '../components/Intent'
 import { Columns } from '../components/charts'
 import { Timeline, TrackControl } from './Review'
 import StatusMenu from '../components/StatusMenu'
-import { CodeChip, StrategyTag } from './Estate'
-
 type P = { st: AppState; set: SetState }
 
 const statusMeta: Record<LStatus, [string, 'warning' | 'info' | 'brand' | 'success' | 'destructive' | 'neutral']> = {
@@ -59,81 +56,6 @@ export function DecisionStats({ st }: { st: AppState }) {
   )
 }
 
-type WhenMode = 'range' | 'season' | 'week'
-type Span = { start: string; end: string }
-
-const STORY_TODAY = '2026-12-14'
-
-function dayLabel(start: string, end: string) {
-  const [, ms, ds] = start.split('-').map(Number)
-  const [, me, de] = end.split('-').map(Number)
-  if (ms === me) return `${ds}–${de} ${MONTHS[ms - 1]}`
-  return `${ds} ${MONTHS[ms - 1]} – ${de} ${MONTHS[me - 1]}`
-}
-
-/** Financial weeks from FW40 of the year starting 2 Mar 2026. Monday 14 Dec 2026 is FW42. */
-function buildWeeks(): (Span & { id: string; label: string })[] {
-  const out: (Span & { id: string; label: string })[] = []
-  let cursor = addDays('2026-03-02', 39 * 7)
-  const push = (fy: number, fw: number) => {
-    const start = cursor
-    const end = addDays(start, 6)
-    cursor = addDays(end, 1)
-    out.push({ id: `${fy}-FW${fw}`, start, end, label: `FW${fw} · ${dayLabel(start, end)}` })
-  }
-  for (let fw = 40; fw <= 52; fw++) push(2026, fw)
-  for (let fw = 1; fw <= 6; fw++) push(2027, fw)
-  return out
-}
-
-const WEEKS = buildWeeks()
-const CURRENT_WEEK = WEEKS.find((w) => w.start <= STORY_TODAY && STORY_TODAY <= w.end) ?? WEEKS[0]
-
-function monIndex(name: string) {
-  const titled = name.slice(0, 1).toUpperCase() + name.slice(1, 3).toLowerCase()
-  return MONTHS.indexOf(titled)
-}
-
-/** The nights a decision covers, read from labels such as "Fri 18 – Sun 20 Dec" or "Next 14 days". */
-function decisionSpan(label: string): Span | null {
-  const next = label.match(/next\s+(\d+)\s+days/i)
-  if (next) return { start: STORY_TODAY, end: addDays(STORY_TODAY, Number(next[1]) - 1) }
-  const found = [...label.matchAll(/(\d{1,2})(?:\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?/gi)]
-  const named = [...found].reverse().find((m) => m[2])
-  if (!found.length || !named?.[2]) return null
-  const endMon = monIndex(named[2])
-  const startTok = found[0]
-  const endTok = found[found.length - 1]
-  const startMon = startTok[2] ? monIndex(startTok[2]) : endMon
-  const year = (mon: number) => (mon <= 1 ? 2027 : 2026)
-  const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`
-  const startYear = year(startMon)
-  const endYear = endMon < startMon ? startYear + 1 : year(endMon)
-  const start = iso(startYear, startMon, Number(startTok[1]))
-  const end = iso(endYear, endMon, Number(endTok[1]))
-  return start <= end ? { start, end } : { start: end, end: start }
-}
-
-function overlaps(a: Span, b: Span) {
-  return a.start <= b.end && b.start <= a.end
-}
-
-function inWindow(c: LogicChange, bounds: Span | null) {
-  if (!bounds) return true
-  const span = decisionSpan(c.dates)
-  return !span || overlaps(span, bounds)
-}
-
-function inSeasons(c: LogicChange, ids: string[]) {
-  if (!ids.length) return true
-  const span = decisionSpan(c.dates)
-  if (!span) return true
-  return ids.some((id) => {
-    const season = seasonById.get(id)
-    return !!season && overlaps(span, { start: season.start, end: season.end })
-  })
-}
-
 /** Hotels the event touches, opened as a Workspace selection rather than a scenario. */
 function openImpacted(st: AppState, set: SetState, c: LogicChange) {
   const known = new Set(estateHotels.map((h) => h.name))
@@ -153,49 +75,18 @@ function openImpacted(st: AppState, set: SetState, c: LogicChange) {
   })
 }
 
-function WhenFilter({ mode, onMode, from, to, onFrom, onTo, seasons, onSeasons, weekId, onWeek }: { mode: WhenMode; onMode: (m: WhenMode) => void; from: string; to: string; onFrom: (v: string) => void; onTo: (v: string) => void; seasons: string[]; onSeasons: (ids: string[]) => void; weekId: string; onWeek: (id: string) => void }) {
-  const modes: [WhenMode, string][] = [['range', 'Date range'], ['season', 'Season'], ['week', 'Financial week']]
-  return (
-    <div className="mb-3 flex flex-col gap-2">
-      <div className="flex h-8 rounded-lg border border-gray-200 bg-surface p-0.5" role="tablist" aria-label="Filter by when">
-        {modes.map(([id, label]) => (
-          <button key={id} type="button" role="tab" aria-selected={mode === id} onClick={() => onMode(id)} className={cx('flex h-full flex-1 cursor-pointer items-center justify-center rounded-md px-1 text-[12px] font-medium whitespace-nowrap', mode === id ? 'bg-brand-50 text-brand-700' : 'text-gray-500 hover:text-gray-900')}>{label}</button>
-        ))}
-      </div>
-      {mode === 'range' && (
-        <span className="flex items-center gap-1.5 text-[13px] text-gray-500">
-          <input aria-label="From date" type="date" value={from} onChange={(e) => onFrom(e.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-800" />
-          <span aria-hidden="true">–</span>
-          <input aria-label="To date" type="date" value={to} onChange={(e) => onTo(e.target.value)} className="h-8 min-w-0 flex-1 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-800" />
-        </span>
-      )}
-      {mode === 'season' && <SeasonFilter selected={seasons} onChange={onSeasons} />}
-      {mode === 'week' && (
-        <select aria-label="Financial week" value={weekId} onChange={(e) => onWeek(e.target.value)} className="h-8 w-full cursor-pointer rounded-lg border border-gray-200 bg-surface px-2 text-[13px] font-medium text-gray-900">
-          {WEEKS.map((w) => <option key={w.id} value={w.id}>{w.label}</option>)}
-        </select>
-      )}
-    </div>
-  )
-}
-
 export default function Approvals({ st, set }: P) {
   const t = st.thresholds
   const me = who(st)
-  const [when, setWhen] = useState<WhenMode>('range')
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [seasons, setSeasons] = useState<string[]>([CURRENT_SEASON])
-  const [weekId, setWeekId] = useState(CURRENT_WEEK.id)
-  const bounds = when === 'range' ? (from && to ? { start: from <= to ? from : to, end: from <= to ? to : from } : null) : when === 'season' ? null : WEEKS.find((w) => w.id === weekId) ?? CURRENT_WEEK
-  const list = st.lchanges.filter((c) => inPortfolio(c, st.portfolio) && (when === 'season' ? inSeasons(c, seasons) : inWindow(c, bounds)))
+  const [period, setPeriod] = useState('')
+  const list = st.lchanges.filter((c) => inPortfolio(c, st.portfolio) && periodMatchesLabel(period, c.dates))
   const { groups, labels } = decisionGroups(st)
   const [q, setQ] = useState('')
   const resolvedTab = st.lfilter === 'auto'
   const sorted = sortChanges(list.filter((c) => groups[st.lfilter](c) && (!q || `${c.hotel} ${c.event}`.toLowerCase().includes(q.toLowerCase()))), st.lsort, st.clock)
   // In the resolved list, "time" means most recent first.
   const shown = resolvedTab && st.lsort === 'time' ? sorted.reverse() : sorted
-  const sel = st.lchanges.find((c) => c.id === st.selL) || shown[0]
+  const sel = shown.find((c) => c.id === st.selL) || shown[0]
   const resolved = st.lfilter === 'auto'
   const nAuto = list.filter(groups.auto).length
   const mineList = list.filter(groups.mine)
@@ -216,13 +107,19 @@ export default function Approvals({ st, set }: P) {
           <div className="mb-3 py-1">
             <StatusMenu<AppState['lfilter']> urgentKey="mine" value={st.lfilter} emphasise options={labels.map(([k, l, g]) => ({ k, l, g, n: list.filter(groups[k]).length }))} onChange={(k) => set({ lfilter: k, ...(k === 'auto' ? { selL: sortChanges(list.filter(groups.auto), 'time', st.clock).reverse()[0]?.id ?? st.selL } : {}) })} />
           </div>
-          <WhenFilter mode={when} onMode={setWhen} from={from} to={to} onFrom={setFrom} onTo={setTo} seasons={seasons} onSeasons={setSeasons} weekId={weekId} onWeek={setWeekId} />
-          <label className="flex items-center gap-2 text-xs text-gray-500">
-            Sort by
-            <select value={st.lsort} onChange={(e) => set({ lsort: e.target.value as AppState['lsort'] })} className="h-7 cursor-pointer rounded-lg border border-gray-200 bg-surface px-2 text-xs font-medium text-gray-800">
-              <option value="delta">Largest price change</option>
-              <option value="time">{resolved ? 'Most recent' : 'Longest waiting'}</option>
-            </select>
+          <div className="mb-3">
+            <div className="eyebrow mb-1.5">Planning period</div>
+            <PeriodPicker value={period} onChange={setPeriod} />
+          </div>
+          <label className="flex flex-col items-start gap-1.5">
+            <span className="eyebrow">Sort by</span>
+            <span className="relative w-full">
+              <select value={st.lsort} onChange={(e) => set({ lsort: e.target.value as AppState['lsort'] })} className="h-9 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-surface px-2.5 pr-9 text-[13px] font-medium text-gray-800">
+                <option value="delta">Largest price change</option>
+                <option value="time">{resolved ? 'Most recent' : 'Longest waiting'}</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-gray-400" />
+            </span>
           </label>
         </div>
         <div className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto">
@@ -560,7 +457,7 @@ function ApproveDialog({ c, st, set }: P & { c: LogicChange }) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="eyebrow">Approve pricing change</div>
-            <h2 className="mt-1 text-lg font-semibold text-gray-900">{c.hotel}: {codeInfo[c.from].label} to {codeInfo[c.to].label}</h2>
+            <h2 className="mt-1 text-lg font-semibold text-gray-900">{c.hotel}: {strategyLabel(c.from)} to {strategyLabel(c.to)}</h2>
             <p className="mt-1 text-[13px] text-gray-500">{c.delta > 0 ? '+' : '−'}{Math.abs(c.delta)}% · {c.dates}</p>
           </div>
           <button aria-label="Close" onClick={close} className="cursor-pointer rounded-lg border border-gray-200 p-2 hover:bg-gray-50"><X className="size-4" /></button>
@@ -608,18 +505,18 @@ function buildProposalBrief(c: LogicChange, fromP: number, toP: number): Proposa
       confLabel: 'High confidence',
       confBasis: 'Calibrated on 14 comparable stadium concert weekends at Wembley Park',
       reasons: [
-        ['Achieve 96% target occupancy without early sell-out', 'On-the-books occupancy is already 86% (+4 pts ahead of the 82% target curve) with 4 days to go; holding VR sells out ~48h early.'],
+        ['Achieve 96% target occupancy without early sell-out', 'On-the-books occupancy is already 86% (+4 pts ahead of the 82% target curve) with 4 days to go; holding volume-leaning sells out ~48h early.'],
         ['Align with competitor rate movement (£178 median)', `Local competitor set lifted rates +26% after the 3-night concert announcement, leaving our £${fromP} rate £${178 - fromP} below market.`],
-        [`Move strategy tier from ${c.from} to ${c.to} (${codeInfo[c.to].label})`, 'Applies peak event BAR anchors and closes lower-yield discount buckets across Fri 18 – Sun 20 Dec.'],
+        [`Push rate, from ${strategyLabel(c.from)} to ${strategyLabel(c.to)}`, 'Applies peak event BAR anchors and closes lower-yield discount buckets across Fri 18 – Sun 20 Dec.'],
       ],
       central: { revpar: '+£31 / night', occ: '96% (−1 pt)', profpar: '+£48k (3 nights)' },
       stressed: {
         revpar: '+£19 / night',
         occ: '90% (−7 pts)',
         profpar: '+£24k (3 nights)',
-        note: 'Assumes steeper price elasticity (−6 pts occupancy vs central forecast). Break-even occupancy is 79%, so XR still beats holding VR by +£24k.',
+        note: 'Assumes steeper price elasticity (−6 pts occupancy vs central forecast). Break-even occupancy is 79%, so Extreme Rate still beats holding Volume-leaning by +£24k.',
       },
-      inactionRisk: `Holding ${c.from} (£${fromP}) sells out ~48 hours before check-in at £41 below competitor median, turning away high-willingness-to-pay event guests and leaving ~£48k revenue uncaptured.`,
+      inactionRisk: `Holding ${strategyLabel(c.from)} (£${fromP}) sells out ~48 hours before check-in at £41 below competitor median, turning away high-willingness-to-pay event guests and leaving ~£48k revenue uncaptured.`,
       approvalRisk: `Non-concert leisure demand on Sun 20 Dec shoulder night may show higher price resistance at £${toP}, risking 4–6 pts of occupancy, cushioned down to 79% break-even occupancy.`,
     }
   }
@@ -642,12 +539,12 @@ function buildProposalBrief(c: LogicChange, fromP: number, toP: number): Proposa
       ? [
           ['Pace occupancy to target without selling out early', `Forecast occupancy is ${occSig}, running ahead of the target curve for ${c.dates}.`],
           ['Match market & competitor rate position', `Market signal shows ${compSig.toLowerCase()}, supporting a move from £${fromP} to £${toP}.`],
-          [`Change strategy tier from ${c.from} to ${c.to} (${codeInfo[c.to].label})`, `Lifts Volume, Rate and Cap anchors to capture stronger willingness to pay.`],
+          [`Push rate, from ${strategyLabel(c.from)} to ${strategyLabel(c.to)}`, `Lifts volume, rate and cap anchors to capture stronger willingness to pay.`],
         ]
       : [
           ['Recover occupancy back toward target curve', `Forecast occupancy is ${occSig}, trailing the pace needed to hit plan over ${c.dates}.`],
           ['Restore competitive rate positioning', `Market signal shows ${compSig.toLowerCase()}, requiring a sharper £${toP} rate vs £${fromP} today.`],
-          [`Change strategy tier from ${c.from} to ${c.to} (${codeInfo[c.to].label})`, `Lowers pricing anchors to stimulate conversion and protect room volume.`],
+          [`Push volume, from ${strategyLabel(c.from)} to ${strategyLabel(c.to)}`, `Lowers pricing anchors to stimulate conversion and protect room volume.`],
         ],
     central: { revpar: c.impact.revpar.replace(' per room night', ' / night'), occ: c.impact.occ, profpar: c.impact.profpar },
     stressed: {
@@ -659,11 +556,11 @@ function buildProposalBrief(c: LogicChange, fromP: number, toP: number): Proposa
         : `Models weaker demand elasticity (+3 pts pickup instead of ${c.impact.occ}). Rate dilution trims upside to ${stressProf}, near RevPAR break-even.`,
     },
     inactionRisk: up
-      ? `Staying on ${c.from} (£${fromP}) risks early sell-out on peak nights and forfeits an estimated ${c.impact.profpar} in revenue.`
-      : `Staying on ${c.from} (£${fromP}) leaves the hotel overpriced vs market, risking spoiled inventory and widening the occupancy shortfall.`,
+      ? `Staying on ${strategyLabel(c.from)} (£${fromP}) risks early sell-out on peak nights and forfeits an estimated ${c.impact.profpar} in revenue.`
+      : `Staying on ${strategyLabel(c.from)} (£${fromP}) leaves the hotel overpriced vs market, risking spoiled inventory and widening the occupancy shortfall.`,
     approvalRisk: up
-      ? `Moving to ${c.to} (£${toP}) could slow conversion on shoulder nights if late demand softens, trading 3–5 pts of occupancy for rate.`
-      : `Lowering anchors to ${c.to} (£${toP}) dilutes ARR on guests who would have booked anyway if late pickup is stronger than forecast.`,
+      ? `Moving to ${strategyLabel(c.to)} (£${toP}) could slow conversion on shoulder nights if late demand softens, trading 3–5 pts of occupancy for rate.`
+      : `Lowering anchors to ${strategyLabel(c.to)} (£${toP}) dilutes ARR on guests who would have booked anyway if late pickup is stronger than forecast.`,
   }
 }
 

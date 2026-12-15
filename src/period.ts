@@ -28,7 +28,19 @@ export type PeriodSelection =
   | { kind: 'next28' }
   | { kind: 'range'; from: string; to: string }
   | { kind: 'seasons'; ids: string[] }
+  | { kind: 'weeks'; ids: string[] }
   | { kind: 'named'; label: string }
+
+export type FinWeek = {
+  id: string
+  fw: number
+  fy: string
+  month: string
+  start: string
+  end: string
+  range: string
+  badge?: 'This week' | 'Next week'
+}
 
 export function parsePeriod(raw: string): PeriodSelection {
   const value = raw.trim()
@@ -48,7 +60,29 @@ export function parsePeriod(raw: string): PeriodSelection {
     const [, from, to] = value.split(':')
     if (from && to) return from <= to ? { kind: 'range', from, to } : { kind: 'range', from: to, to: from }
   }
+  if (value.startsWith('weeks:')) {
+    const ids = value.slice(6).split(',').filter((id) => weekById.has(id))
+    return ids.length ? { kind: 'weeks', ids } : { kind: 'none' }
+  }
   return { kind: 'named', label: value }
+}
+
+/** A month or quarter has started before today, so it cannot be chosen. */
+export function startsInPast(start: string) {
+  return start < TODAY
+}
+
+export function monthStartsInPast(year: number, month: number) {
+  return startsInPast(monthBounds(year, month).start)
+}
+
+export function quarterStartsInPast(year: number, quarter: number) {
+  return startsInPast(quarterBounds(year, quarter).start)
+}
+
+/** Whole year is unavailable for the year we are already in. */
+export function wholeYearDisabled(year: number) {
+  return year <= TODAY_YEAR
 }
 
 export function encodeSeasons(ids: string[]) {
@@ -89,6 +123,62 @@ export function isYearPast(year: number) {
   return year < TODAY_YEAR
 }
 
+function fyOf(start: string) {
+  let cursor = '2026-03-02'
+  let year = 2026
+  while (addDays(cursor, 364) <= start) {
+    cursor = addDays(cursor, 364)
+    year += 1
+  }
+  return { start: cursor, year, label: `${year}/${String(year + 1).slice(2)}` }
+}
+
+function buildWeeks(): FinWeek[] {
+  const out: FinWeek[] = []
+  let cursor = TODAY
+  const [y, m, d] = TODAY.split('-').map(Number)
+  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
+  cursor = addDays(TODAY, weekday === 0 ? -6 : 1 - weekday)
+  const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+  const last = '2028-12-31'
+  while (cursor <= last) {
+    const start = cursor
+    const end = addDays(start, 6)
+    const fy = fyOf(start)
+    const fw = Math.round((Date.parse(`${start}T00:00:00Z`) - Date.parse(`${fy.start}T00:00:00Z`)) / 86400000 / 7) + 1
+    const [, mm, dd] = start.split('-').map(Number)
+    const [, em, ed] = end.split('-').map(Number)
+    out.push({
+      id: `${fy.year}-${fw}`,
+      fw,
+      fy: fy.label,
+      month: `${FULL_MONTHS[mm - 1]} ${start.slice(0, 4)}`,
+      start,
+      end,
+      range: `${dd} ${MONTHS[mm - 1]} – ${ed} ${MONTHS[em - 1]}`,
+    })
+    cursor = addDays(end, 1)
+  }
+  const current = out.findIndex((w) => w.start <= TODAY && TODAY <= w.end)
+  if (current >= 0) out[current].badge = 'This week'
+  if (current >= 0 && out[current + 1]) out[current + 1].badge = 'Next week'
+  return out
+}
+
+export const financialWeeks = buildWeeks()
+const weekById = new Map(financialWeeks.map((w) => [w.id, w]))
+
+export function encodeWeeks(ids: string[]) {
+  const ordered = financialWeeks.map((w) => w.id).filter((id) => ids.includes(id))
+  return ordered.length ? `weeks:${ordered.join(',')}` : ''
+}
+
+function weeksConsecutive(ids: string[]) {
+  const items = financialWeeks.filter((w) => ids.includes(w.id))
+  for (let i = 1; i < items.length; i++) if (items[i].start !== addDays(items[i - 1].start, 7)) return false
+  return items.length > 0
+}
+
 function bounds(sel: PeriodSelection): { start: string; end: string } | null {
   if (sel.kind === 'none') return null
   if (sel.kind === 'month') return monthBounds(sel.year, sel.month)
@@ -103,8 +193,25 @@ function bounds(sel: PeriodSelection): { start: string; end: string } | null {
     const end = [...items].sort((a, b) => (a.end > b.end ? -1 : 1))[0].end
     return { start, end }
   }
+  if (sel.kind === 'weeks') {
+    const items = sel.ids.map((id) => weekById.get(id)).filter((w) => !!w)
+    if (!items.length) return null
+    const start = [...items].sort((a, b) => (a.start < b.start ? -1 : 1))[0].start
+    const end = [...items].sort((a, b) => (a.end > b.end ? -1 : 1))[0].end
+    return { start, end }
+  }
   if (sel.label === 'Summer 2027') return { start: '2027-06-01', end: '2027-08-31' }
   return null
+}
+
+/** Nights covered by the selection. Ten when nothing is selected, matching the default performance window. */
+export function periodNights(raw: string) {
+  const span = bounds(parsePeriod(raw))
+  if (!span) return 10
+  const a = new Date(`${span.start}T00:00:00Z`).getTime()
+  const b = new Date(`${span.end}T00:00:00Z`).getTime()
+  if (Number.isNaN(a) || Number.isNaN(b)) return 10
+  return Math.max(1, Math.round((b - a) / 86400000) + 1)
 }
 
 /** Resolved date range for the strip and the trigger. Empty when nothing is selected. */
@@ -113,13 +220,23 @@ export function periodRange(raw: string) {
   const span = bounds(sel)
   if (!span) return ''
   const text = `${fmtDay(span.start)} – ${fmtDay(span.end)}`
-  return sel.kind === 'seasons' && !seasonsConsecutive(sel.ids) ? `${text} (with gaps)` : text
+  const gapped = (sel.kind === 'seasons' && !seasonsConsecutive(sel.ids)) || (sel.kind === 'weeks' && !weeksConsecutive(sel.ids))
+  return gapped ? `${text} (with gaps)` : text
 }
 
 function seasonName(ids: string[]) {
   if (ids.length === 1) return seasonById.get(ids[0])?.code ?? 'Season'
   const group = seasonGroups.find((g) => g.items.length === ids.length && g.items.every((s) => ids.includes(s.id)))
   return group ? group.label : `${ids.length} seasons`
+}
+
+function weekName(ids: string[]) {
+  const items = financialWeeks.filter((w) => ids.includes(w.id))
+  if (items.length === 1) return `Week ${items[0].fw}`
+  const month = items[0]?.month
+  const inMonth = financialWeeks.filter((w) => w.month === month)
+  if (month && inMonth.length === items.length && inMonth.every((w) => ids.includes(w.id))) return month
+  return `${items.length} weeks`
 }
 
 /** Short name shown in headers and on the trigger. */
@@ -130,8 +247,9 @@ export function periodLabel(raw: string) {
   if (sel.kind === 'quarter') return `Q${sel.quarter} ${sel.year}`
   if (sel.kind === 'year') return String(sel.year)
   if (sel.kind === 'next28') return 'Next 28 days'
-  if (sel.kind === 'range') return 'Custom'
+  if (sel.kind === 'range') return 'Date range'
   if (sel.kind === 'seasons') return seasonName(sel.ids)
+  if (sel.kind === 'weeks') return weekName(sel.ids)
   return sel.label
 }
 
@@ -142,7 +260,48 @@ export function periodTrigger(raw: string): { name: string; dates?: string } {
   const dates = periodRange(raw)
   if (sel.kind === 'next28' || sel.kind === 'range') return { name: periodLabel(raw), dates }
   if (sel.kind === 'seasons') return { name: seasonName(sel.ids), dates }
+  if (sel.kind === 'weeks') return { name: weekName(sel.ids), dates }
   return { name: periodLabel(raw) }
+}
+
+export type DateSpan = { start: string; end: string }
+
+/** The nights a decision covers, read from labels such as "Fri 18 – Sun 20 Dec" or "Next 14 days". */
+export function decisionSpan(label: string): DateSpan | null {
+  const next = label.match(/next\s+(\d+)\s+days/i)
+  if (next) return { start: TODAY, end: addDays(TODAY, Number(next[1]) - 1) }
+  const found = [...label.matchAll(/(\d{1,2})(?:\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?/gi)]
+  const named = [...found].reverse().find((m) => m[2])
+  if (!found.length || !named?.[2]) return null
+  const titled = (name: string) => name.slice(0, 1).toUpperCase() + name.slice(1, 3).toLowerCase()
+  const endMon = MONTHS.indexOf(titled(named[2]))
+  const startTok = found[0]
+  const endTok = found[found.length - 1]
+  const startMon = startTok[2] ? MONTHS.indexOf(titled(startTok[2])) : endMon
+  const year = (mon: number) => (mon <= 1 ? 2027 : 2026)
+  const iso = (yy: number, mon: number, day: number) => `${yy}-${pad(mon + 1)}-${pad(day)}`
+  const startYear = year(startMon)
+  const endYear = endMon < startMon ? startYear + 1 : year(endMon)
+  const start = iso(startYear, startMon, Number(startTok[1]))
+  const end = iso(endYear, endMon, Number(endTok[1]))
+  return start <= end ? { start, end } : { start: end, end: start }
+}
+
+function pieces(sel: PeriodSelection): DateSpan[] {
+  if (sel.kind === 'none') return []
+  if (sel.kind === 'seasons') return sel.ids.map((id) => seasonById.get(id)).filter((s) => !!s).map((s) => ({ start: s.start, end: s.end }))
+  if (sel.kind === 'weeks') return sel.ids.map((id) => weekById.get(id)).filter((w) => !!w).map((w) => ({ start: w.start, end: w.end }))
+  const span = bounds(sel)
+  return span ? [span] : []
+}
+
+/** True when nothing is selected, or the decision's dates meet any selected piece. */
+export function periodMatchesLabel(raw: string, label: string) {
+  const spans = pieces(parsePeriod(raw))
+  if (!spans.length) return true
+  const decision = decisionSpan(label)
+  if (!decision) return true
+  return spans.some((span) => decision.start <= span.end && span.start <= decision.end)
 }
 
 function shortDay(iso: string) {

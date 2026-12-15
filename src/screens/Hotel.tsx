@@ -1,5 +1,5 @@
 import { Check, Gauge, ShieldCheck } from 'lucide-react'
-import { codeInfo, confColor, gate, hotels, ladder, riskOf, sgn, shortName, type AppState, type Change, type SetState } from '../data'
+import { confColor, gate, hotels, ladder, riskOf, sgn, shortName, type AppState, type Change, type SetState } from '../data'
 import { Badge, Bar, Button, Card, Row, Segments, Sub, Table, cx } from '../components/ui'
 import { CodeChip } from './Estate'
 
@@ -106,9 +106,9 @@ export default function Hotel({ st, set }: { st: AppState; set: SetState }) {
             Room type: <b className="font-semibold text-gray-900">Double</b>
           </span>
           <span className="flex items-center gap-2 rounded-lg border border-gray-200 bg-surface py-1 pr-1 pl-3">
-            Strategy <CodeChip code={L.code} />
+            <CodeChip code={L.code} />
             <span className="pr-2 text-gray-500">
-              {codeInfo[L.code].label} · −{L.lim.down} / +{L.lim.up} steps
+              −{L.lim.down} / +{L.lim.up} steps
             </span>
           </span>
           <span className="flex items-center gap-2 rounded-lg border border-gray-200 bg-surface px-3 py-1.5 tabular">

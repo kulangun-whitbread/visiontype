@@ -1,160 +1,160 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Calendar, Check, ChevronDown, ChevronLeft, ChevronRight, Minus } from 'lucide-react'
 import { cx } from './ui'
 import { useMenu } from './useMenu'
-import { MONTHS, seasonGroups, type SeasonBadge, type SeasonGroup } from '../seasons'
-import { PERIOD_YEARS, encodeSeasons, isMonthPast, isQuarterPast, isYearPast, parsePeriod, periodRange, periodTrigger, TODAY } from '../period'
+import { MONTHS, seasonGroups, type SeasonGroup } from '../seasons'
+import {
+  PERIOD_YEARS,
+  encodeSeasons,
+  encodeWeeks,
+  financialWeeks,
+  monthStartsInPast,
+  parsePeriod,
+  periodRange,
+  periodTrigger,
+  quarterStartsInPast,
+  wholeYearDisabled,
+} from '../period'
 
 const TABS = [
-  { id: 'calendar', label: 'Calendar' },
-  { id: 'season', label: 'By season' },
-  { id: 'quarter', label: 'By quarter' },
-  { id: 'custom', label: 'Custom' },
+  ['calendar', 'Calendar'],
+  ['range', 'Date range'],
+  ['season', 'Season'],
+  ['week', 'Financial week'],
 ] as const
 
-type Tab = (typeof TABS)[number]['id']
+type Tab = (typeof TABS)[number][0]
 
-const QUARTERS: { q: 1 | 2 | 3 | 4; range: string }[] = [
-  { q: 1, range: 'Jan – Mar' },
-  { q: 2, range: 'Apr – Jun' },
-  { q: 3, range: 'Jul – Sep' },
-  { q: 4, range: 'Oct – Dec' },
+const COLUMNS = [
+  { q: 1 as const, months: [0, 1, 2] },
+  { q: 2 as const, months: [3, 4, 5] },
+  { q: 3 as const, months: [6, 7, 8] },
+  { q: 4 as const, months: [9, 10, 11] },
 ]
-
-const NEXT_FROM = TODAY
-const NEXT_TO = '2027-01-10'
 
 export default function PeriodPicker({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   const { open, setOpen, wrap, trigger } = useMenu()
   const [tab, setTab] = useState<Tab>('calendar')
-  const [place, setPlace] = useState({ top: 8, left: 0, width: 320, maxH: 480 })
+  const [year, setYear] = useState(2027)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [pos, setPos] = useState({ top: 0, left: 0, width: 360 })
+  const panelRef = useRef<HTMLDivElement>(null)
+  const sel = parsePeriod(value)
+  const range = periodRange(value)
+  const label = periodTrigger(value)
+  const seasonIds = sel.kind === 'seasons' ? sel.ids : []
+  const weekIds = sel.kind === 'weeks' ? sel.ids : []
+  const rangeInvalid = !!from && !!to && to < from
+
+  const place = () => {
+    const node = trigger.current
+    if (!node) return
+    const r = node.getBoundingClientRect()
+    const width = Math.max(r.width, 360)
+    const left = Math.min(r.left, window.innerWidth - width - 8)
+    const panel = panelRef.current?.offsetHeight ?? 420
+    const below = window.innerHeight - r.bottom - 8
+    const top = below >= panel || r.top < panel ? r.bottom + 6 : Math.max(8, r.top - panel - 6)
+    setPos({ top, left: Math.max(8, left), width })
+  }
+
   useEffect(() => {
     if (!open) return
-    const placeIt = () => {
-      const r = trigger.current?.getBoundingClientRect()
-      if (!r) return
-      const gap = 8
-      const below = window.innerHeight - r.bottom - gap
-      const above = r.top - gap
-      const up = below < 240 && above > below
-      const width = Math.max(r.width, 300)
-      let maxH = Math.min(520, up ? above : below)
-      let top = up ? r.top - gap - maxH : r.bottom + gap
-      if (top < gap) {
-        maxH -= gap - top
-        top = gap
-      }
-      setPlace({ top, left: Math.max(gap, Math.min(r.left, window.innerWidth - width - gap)), width, maxH })
+    place()
+    const onScroll = () => place()
+    window.addEventListener('resize', onScroll)
+    window.addEventListener('scroll', onScroll, true)
+    return () => {
+      window.removeEventListener('resize', onScroll)
+      window.removeEventListener('scroll', onScroll, true)
     }
-    placeIt()
-    window.addEventListener('resize', placeIt)
-    window.addEventListener('scroll', placeIt, true)
-    return () => { window.removeEventListener('resize', placeIt); window.removeEventListener('scroll', placeIt, true) }
-  }, [open, trigger])
-  const sel = parsePeriod(value)
-  const initialYear = sel.kind === 'month' || sel.kind === 'quarter' || sel.kind === 'year' ? sel.year : 2027
-  const [year, setYear] = useState(PERIOD_YEARS.includes(initialYear) ? initialYear : 2027)
-  const [draftFrom, setDraftFrom] = useState('')
-  const [draftTo, setDraftTo] = useState('')
-  const triggerCopy = periodTrigger(value)
-  const range = periodRange(value)
-  const has = sel.kind !== 'none'
-  const seasonIds = sel.kind === 'seasons' ? sel.ids : []
+  }, [open, tab])
 
-  const from = sel.kind === 'range' ? sel.from : sel.kind === 'next28' ? NEXT_FROM : draftFrom
-  const to = sel.kind === 'range' ? sel.to : sel.kind === 'next28' ? NEXT_TO : draftTo
+  const commitRange = (nextFrom: string, nextTo: string) => {
+    if (nextFrom && nextTo && nextFrom <= nextTo) onChange(`custom:${nextFrom}:${nextTo}`)
+  }
 
   const clear = () => {
-    setDraftFrom('')
-    setDraftTo('')
+    setFrom('')
+    setTo('')
     onChange('')
   }
 
-  const commitRange = (start: string, end: string) => {
-    if (!start || !end) return
-    const a = start <= end ? start : end
-    const b = start <= end ? end : start
-    onChange(`custom:${a}:${b}`)
-  }
-
   return (
-    <div ref={wrap}>
-      <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-label="Planning period" title={triggerCopy.dates ? `${triggerCopy.name}, ${triggerCopy.dates}` : triggerCopy.name} onClick={() => setOpen(!open)} className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-surface px-2.5 text-left text-[13px] hover:border-gray-300">
-        <Calendar className="size-4 flex-none text-gray-700" />
+    <div ref={wrap} className="relative">
+      <button ref={trigger} type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(!open)} className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-surface px-2.5 text-left text-[13px] text-gray-900 hover:border-gray-300">
+        <Calendar className="size-4 flex-none text-gray-500" />
         <span className="min-w-0 flex-1 truncate">
-          <span className="font-medium text-gray-900">{triggerCopy.name}</span>
-          {triggerCopy.dates && <span className="ml-1.5 font-normal text-gray-500"> {triggerCopy.dates}</span>}
+          <span className={cx('font-medium', sel.kind === 'none' && 'text-gray-500')}>{label.name}</span>
+          {label.dates && <span className="ml-1.5 text-gray-500">{label.dates}</span>}
         </span>
-        <ChevronDown className={cx('size-4 flex-none text-gray-500 transition-transform', open && 'rotate-180')} />
+        <ChevronDown className={cx('size-4 flex-none text-gray-400 transition-transform', open && 'rotate-180')} />
       </button>
       {open && (
-        <div role="dialog" aria-label="Planning period" className="z-40 flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-surface shadow-lg" style={{ position: 'fixed', top: place.top, left: place.left, width: place.width, maxHeight: place.maxH }}>
-          <div role="tablist" aria-label="How to choose the period" className="grid grid-cols-4 gap-1 p-2">
-            {TABS.map((item) => (
-              <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={cx('h-8 cursor-pointer rounded-lg px-1 text-[12px] font-medium whitespace-nowrap', tab === item.id ? 'bg-gray-100 text-gray-900' : 'border border-gray-200 bg-surface text-gray-800 hover:bg-gray-50')}>{item.label}</button>
+        <div ref={panelRef} role="dialog" aria-label="Planning period" style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width, zIndex: 40 }} className="rounded-xl border border-gray-200 bg-surface shadow-lg">
+          <div className="flex flex-wrap items-center gap-1 border-b border-gray-100 p-2">
+            {TABS.map(([id, label]) => (
+              <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)} className={cx('h-8 max-w-full min-w-0 cursor-pointer truncate rounded-lg border px-2.5 text-[13px] font-medium', tab === id ? 'border-gray-200 bg-gray-100 text-gray-900' : 'border-gray-200 bg-surface text-gray-800 hover:bg-gray-50')}>{label}</button>
             ))}
           </div>
-          <div className="flex items-center justify-between gap-3 bg-gray-100 px-3 py-2.5">
-            <div className="min-w-0" aria-live="polite">
-              <div className="eyebrow">Currently selected</div>
-              <div className={cx('truncate text-[13px] font-medium', has ? 'text-gray-900' : 'text-gray-400')}>{has ? range : 'None'}</div>
+          <div className="border-b border-gray-100 bg-gray-50 px-3 py-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div aria-live="polite">
+                <div className="eyebrow">Currently selected</div>
+                <div className={cx('mt-0.5 text-[13px] font-medium', range ? 'text-gray-900' : 'text-gray-400')}>{range || 'None'}</div>
+              </div>
+              <button type="button" disabled={!value} onClick={clear} className="h-8 cursor-pointer rounded-lg border border-gray-300 bg-surface px-3 text-[13px] font-medium text-gray-800 hover:border-gray-400 disabled:cursor-not-allowed disabled:opacity-40">Clear</button>
             </div>
-            <button type="button" onClick={clear} disabled={!has} className="h-8 flex-none cursor-pointer rounded-lg border border-gray-300 bg-surface px-3 text-[13px] font-medium text-gray-800 hover:border-gray-400 disabled:cursor-not-allowed disabled:opacity-40">Clear</button>
           </div>
-          <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto">
+          <div className={cx('h-[268px]', tab === 'calendar' ? 'overflow-hidden' : 'overflow-y-auto')}>
             {tab === 'calendar' && (
-              <div className="px-2 py-2">
-                <div className="mb-2 flex items-center justify-between">
-                  <button type="button" aria-label="Previous year" disabled={year <= PERIOD_YEARS[0]} onClick={() => setYear((y) => y - 1)} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="size-4" /></button>
-                  <div className="text-[15px] font-semibold text-gray-900">{year}</div>
-                  <button type="button" aria-label="Next year" disabled={year >= PERIOD_YEARS[PERIOD_YEARS.length - 1]} onClick={() => setYear((y) => y + 1)} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="size-4" /></button>
+              <div className="px-3 py-3">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-1">
+                    <button type="button" aria-label="Previous year" disabled={year <= PERIOD_YEARS[0]} onClick={() => setYear(year - 1)} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:border-gray-300 disabled:cursor-not-allowed disabled:opacity-40"><ChevronLeft className="size-4" /></button>
+                    <div className="w-14 text-center text-[15px] font-semibold text-gray-900">{year}</div>
+                    <button type="button" aria-label="Next year" disabled={year >= PERIOD_YEARS[PERIOD_YEARS.length - 1]} onClick={() => setYear(year + 1)} className="flex size-8 cursor-pointer items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:border-gray-300 disabled:cursor-not-allowed disabled:opacity-40"><ChevronRight className="size-4" /></button>
+                  </div>
+                  <button type="button" disabled={wholeYearDisabled(year)} aria-pressed={sel.kind === 'year' && sel.year === year} onClick={() => onChange(String(year))} className={cx('h-8 cursor-pointer rounded-lg border px-3 text-[13px] font-medium', sel.kind === 'year' && sel.year === year ? 'border-gray-900 bg-gray-50 text-gray-900' : 'border-gray-200 text-gray-800 hover:border-gray-300', wholeYearDisabled(year) && 'cursor-not-allowed opacity-40')}>Whole year</button>
                 </div>
-                <div className="grid grid-cols-3 gap-2 pb-1">
-                  {MONTHS.map((name, month) => {
-                    const past = isMonthPast(year, month)
-                    const selected = sel.kind === 'month' && sel.year === year && sel.month === month
+                <div className="grid grid-cols-4 gap-2">
+                  {COLUMNS.map((col) => {
+                    const past = quarterStartsInPast(year, col.q)
+                    const selected = sel.kind === 'quarter' && sel.year === year && sel.quarter === col.q
                     return (
-                      <button key={name} type="button" disabled={past} aria-pressed={selected} onClick={() => onChange(`${name} ${year}`)} className={cx('h-10 cursor-pointer rounded-lg border text-[13px] font-medium', selected ? 'border-gray-900 bg-gray-50 text-gray-900' : 'border-gray-200 text-gray-800 hover:border-gray-300', past && 'cursor-not-allowed border-gray-100 text-gray-300 hover:border-gray-100')}>{name}</button>
+                      <div key={col.q} className="flex flex-col gap-2">
+                        <button type="button" disabled={past} aria-pressed={selected} onClick={() => onChange(`Q${col.q} ${year}`)} className={cx('h-9 cursor-pointer rounded-lg bg-gray-100 text-[13px] font-semibold text-gray-900', selected && 'ring-1 ring-gray-900', past && 'cursor-not-allowed opacity-40')}>Q{col.q}</button>
+                        {col.months.map((month) => {
+                          const monthPast = monthStartsInPast(year, month)
+                          const on = sel.kind === 'month' && sel.year === year && sel.month === month
+                          return (
+                            <button key={month} type="button" disabled={monthPast} aria-pressed={on} onClick={() => onChange(`${MONTHS[month]} ${year}`)} className={cx('h-9 cursor-pointer rounded-lg border text-[13px] font-medium', on ? 'border-gray-900 bg-gray-50 text-gray-900' : 'border-gray-200 text-gray-800 hover:border-gray-300', monthPast && 'cursor-not-allowed border-gray-100 text-gray-400 opacity-40 hover:border-gray-100')}>{MONTHS[month]}</button>
+                          )
+                        })}
+                      </div>
                     )
                   })}
                 </div>
               </div>
             )}
-            {tab === 'quarter' && (
-              <div className="flex flex-col gap-4 px-2 py-3">
-                {PERIOD_YEARS.map((y) => (
-                  <div key={y}>
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <div className="text-[15px] font-semibold text-gray-900">{y}</div>
-                      <button type="button" disabled={isYearPast(y)} aria-pressed={sel.kind === 'year' && sel.year === y} onClick={() => onChange(String(y))} className={cx('h-8 cursor-pointer rounded-lg border px-3 text-[13px] font-medium', sel.kind === 'year' && sel.year === y ? 'border-gray-900 bg-gray-50 text-gray-900' : 'border-gray-200 text-gray-800 hover:border-gray-300', isYearPast(y) && 'cursor-not-allowed opacity-40')}>Whole year</button>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {QUARTERS.map((item) => {
-                        const past = isQuarterPast(y, item.q)
-                        const selected = sel.kind === 'quarter' && sel.year === y && sel.quarter === item.q
-                        return (
-                          <button key={item.q} type="button" disabled={past} aria-pressed={selected} onClick={() => onChange(`Q${item.q} ${y}`)} className={cx('cursor-pointer rounded-lg border px-3 py-2 text-left', selected ? 'border-gray-900 bg-gray-50' : 'border-gray-200 hover:border-gray-300', past && 'cursor-not-allowed border-gray-100 opacity-40 hover:border-gray-100')}>
-                            <div className="text-[13px] font-semibold text-gray-900">Q{item.q}</div>
-                            <div className="text-[12px] text-gray-500">{item.range}</div>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                ))}
+            {tab === 'range' && (
+              <div className="px-3 py-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <label className="flex flex-col gap-1.5 text-[13px] text-gray-700">
+                    From
+                    <input type="date" aria-label="From" value={from} onChange={(e) => { setFrom(e.target.value); commitRange(e.target.value, to) }} className="h-9 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-900" />
+                  </label>
+                  <label className="flex flex-col gap-1.5 text-[13px] text-gray-700">
+                    To
+                    <input type="date" aria-label="To" value={to} onChange={(e) => { setTo(e.target.value); commitRange(from, e.target.value) }} className="h-9 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-900" />
+                  </label>
+                </div>
+                {rangeInvalid && <p className="mt-2 text-[13px] text-red-600">The end date must be on or after the start date.</p>}
               </div>
             )}
             {tab === 'season' && <SeasonList ids={seasonIds} onChange={(ids) => onChange(encodeSeasons(ids))} />}
-            {tab === 'custom' && (
-              <div className="flex flex-col gap-3 px-3 py-3">
-                <div className="flex items-center gap-2">
-                  <input type="date" aria-label="Start date" value={from} onChange={(e) => { setDraftFrom(e.target.value); commitRange(e.target.value, to) }} className="h-9 min-w-0 flex-1 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-900" />
-                  <span className="text-gray-400" aria-hidden="true">–</span>
-                  <input type="date" aria-label="End date" value={to} onChange={(e) => { setDraftTo(e.target.value); commitRange(from, e.target.value) }} className="h-9 min-w-0 flex-1 rounded-lg border border-gray-200 bg-surface px-2 text-[13px] text-gray-900" />
-                </div>
-                <button type="button" aria-pressed={sel.kind === 'next28'} onClick={() => onChange('Next 28 days')} className={cx('w-fit cursor-pointer rounded-full border px-3 py-1 text-[13px] font-medium', sel.kind === 'next28' ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 text-gray-700 hover:border-gray-300')}>Next 28 days</button>
-              </div>
-            )}
+            {tab === 'week' && <WeekList ids={weekIds} onChange={(ids) => onChange(encodeWeeks(ids))} />}
           </div>
         </div>
       )}
@@ -172,8 +172,8 @@ function CheckBox({ state }: { state: 'on' | 'off' | 'some' }) {
   )
 }
 
-function SeasonBadgePill({ badge }: { badge: SeasonBadge }) {
-  return <span className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', badge === 'Current' ? 'bg-brand-50 text-brand-700' : 'border border-gray-300 text-gray-600')}>{badge}</span>
+function Tag({ label }: { label: string }) {
+  return <span className="rounded-full border border-brand-200 px-2 py-0.5 text-[11px] font-medium text-brand-700">{label}</span>
 }
 
 function SeasonList({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
@@ -202,9 +202,55 @@ function SeasonList({ ids, onChange }: { ids: string[]; onChange: (ids: string[]
                 <CheckBox state={picked.has(item.id) ? 'on' : 'off'} />
                 <span className="w-14 font-semibold text-gray-900">{item.code}</span>
                 <span className="text-sm text-gray-500">{item.range}</span>
-                {item.badge && <span className="ml-auto"><SeasonBadgePill badge={item.badge} /></span>}
+                {item.badge && <span className="ml-auto"><Tag label={item.badge} /></span>}
               </button>
             ))}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function WeekList({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
+  const picked = new Set(ids)
+  const years = [...new Set(financialWeeks.map((w) => w.fy))]
+  const toggle = (id: string) => onChange(picked.has(id) ? ids.filter((x) => x !== id) : [...ids, id])
+  const toggleMonth = (monthIds: string[]) => {
+    const all = monthIds.every((id) => picked.has(id))
+    onChange(all ? ids.filter((id) => !monthIds.includes(id)) : [...new Set([...ids, ...monthIds])])
+  }
+  return (
+    <div>
+      {years.map((fy) => {
+        const weeks = financialWeeks.filter((w) => w.fy === fy)
+        const months = [...new Set(weeks.map((w) => w.month))]
+        return (
+          <div key={fy}>
+            <div className="eyebrow px-3 pt-3 pb-1">Financial year {fy}</div>
+            {months.map((month) => {
+              const items = weeks.filter((w) => w.month === month)
+              const monthIds = items.map((w) => w.id)
+              const n = monthIds.filter((id) => picked.has(id)).length
+              const state = n === 0 ? 'off' : n === monthIds.length ? 'on' : 'some'
+              return (
+                <div key={month}>
+                  <button type="button" role="checkbox" aria-checked={state === 'some' ? 'mixed' : state === 'on'} onClick={() => toggleMonth(monthIds)} className="flex w-full cursor-pointer items-center gap-3 bg-gray-50 px-3 py-2.5 text-left">
+                    <CheckBox state={state} />
+                    <span className="font-semibold text-gray-900">{month}</span>
+                    <span className="ml-auto text-xs text-gray-500">{items.length} {items.length === 1 ? 'week' : 'weeks'}</span>
+                  </button>
+                  {items.map((item) => (
+                    <button key={item.id} type="button" role="checkbox" aria-checked={picked.has(item.id)} onClick={() => toggle(item.id)} className="flex w-full cursor-pointer items-center gap-3 px-3 py-2.5 pl-8 text-left hover:bg-gray-50">
+                      <CheckBox state={picked.has(item.id) ? 'on' : 'off'} />
+                      <span className="w-[4.5rem] font-semibold text-gray-900">Week {item.fw}</span>
+                      <span className="text-sm text-gray-500">{item.range}</span>
+                      {item.badge && <span className="ml-auto"><Tag label={item.badge} /></span>}
+                    </button>
+                  ))}
+                </div>
+              )
+            })}
           </div>
         )
       })}

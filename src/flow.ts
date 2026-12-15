@@ -1,4 +1,8 @@
 import type { AppState, Code } from './data'
+
+const strategyWords: Record<Code, string> = {
+  XV: 'Extreme Volume', V: 'Volume', VR: 'Volume-leaning', RV: 'Rate-leaning', R: 'Rate', XR: 'Extreme Rate', OFF: 'Off model',
+}
 import { directory } from './directory'
 
 export const hash = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
@@ -309,25 +313,11 @@ const baseLogicChanges: LogicChange[] = [
     impact: { revpar: '+£12 per room night', occ: '−2 pts to 90%', profpar: '+£18k over 3 nights' },
   },
   {
-    id: 'brighton', hotel: 'Brighton Seafront', region: 'South', portfolio: 'south',
-    event: 'Storm forecast weakens weekend demand', dates: 'Sat 19 – Sun 20 Dec',
-    from: 'VR', to: 'V', delta: -13, gbp: -15, hrs: 20, status: 'pending', requested: '14:40, Sun 13 Dec', suggestedBy: 'System',
-    signals: [sig.pace('−12%'), sig.comp('Comp set median down 9%'), sig.occ('61% at current rate')],
-    impact: { revpar: '+£4 per room night', occ: '+8 pts to 69%', profpar: '+£6k over 2 nights' },
-  },
-  {
     id: 'glasgow', hotel: 'Glasgow Central', region: 'Scotland', portfolio: 'north',
     event: 'Hogmanay pace running ahead of plan', dates: 'Wed 30 Dec – Fri 1 Jan',
     from: 'VR', to: 'R', delta: 13, gbp: 14, hrs: 6, status: 'pending', requested: '04:40, Mon 14 Dec', suggestedBy: 'System',
     signals: [sig.pace('+24%'), sig.occ('93% at current rate')],
     impact: { revpar: '+£11 per room night', occ: '−2 pts to 91%', profpar: '+£14k over 3 nights' },
-  },
-  {
-    id: 'manchester', hotel: 'Manchester Piccadilly', region: 'North', portfolio: 'north',
-    event: 'Competitor closure removes 186 rooms from the market', dates: 'Sat 12 – Mon 14 Dec',
-    from: 'V', to: 'RV', delta: 12, gbp: 11, hrs: 3, status: 'pending', requested: '07:40, Mon 14 Dec', suggestedBy: 'System',
-    signals: [sig.comp('Our rates 4% under comp set'), sig.search('1.6× normal')],
-    impact: { revpar: '+£8 per room night', occ: '−1 pt to 84%', profpar: '+£9k over 3 nights' },
   },
   {
     id: 'nec', hotel: 'Birmingham NEC', region: 'Midlands', portfolio: 'midlands',
@@ -344,10 +334,10 @@ const baseLogicChanges: LogicChange[] = [
     impact: { revpar: '+£3 per room night', occ: '+7 pts to 85%', profpar: '+£5k over 2 nights' },
   },
   // Auto-applied within thresholds
-  { id: 'auto-york', hotel: 'York City Centre', region: 'North', portfolio: 'north', event: 'Booking pace ahead of plan', dates: 'Fri 18 – Sat 19 Dec', from: 'VR', to: 'RV', delta: 6, gbp: 6, hrs: 1, status: 'auto', requested: '09:38, Mon 14 Dec', rule: 'Booking pace vs LY ≥ +15% → up one tier', signals: [sig.pace('+18%')], impact: { revpar: '+£5', occ: '−1 pt', profpar: '+£3k' }, intent: makeIntent('rate', 6, fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days') },
-  { id: 'auto-bristol', hotel: 'Bristol City Centre', region: 'South', portfolio: 'south', event: 'Soft midweek demand', dates: 'Tue 15 – Wed 16 Dec', from: 'VR', to: 'V', delta: -5, gbp: -5, hrs: 2, status: 'auto', requested: '08:42, Mon 14 Dec', rule: 'Forecast occupancy ≤ 55% → move to V', signals: [sig.occ('54%')], impact: { revpar: '+£2', occ: '+6 pts', profpar: '+£1k' }, intent: makeIntent('occupancy', 6, fcst, 'ARR no more than 10% below baseline', 'Next 14 days') },
-  { id: 'auto-leeds', hotel: 'Leeds City Centre', region: 'North', portfolio: 'north', event: 'Forecast occupancy above 92%', dates: 'Sat 19 Dec', from: 'RV', to: 'R', delta: 8, gbp: 7, hrs: 3, status: 'auto', requested: '07:30, Mon 14 Dec', rule: 'Forecast occupancy ≥ 92% → move to R', signals: [sig.occ('93%')], impact: { revpar: '+£6', occ: '−1 pt', profpar: '+£2k' }, intent: makeIntent('rate', 8, fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days') },
-  { id: 'auto-docklands', hotel: 'London Docklands', region: 'London', portfolio: 'london', event: 'Competitor rates drop', dates: 'Mon 21 Dec', from: 'VR', to: 'V', delta: -7, gbp: -9, hrs: 4, status: 'auto', requested: '06:40, Mon 14 Dec', rule: 'Competitor rate gap ≤ −8% → down one tier', signals: [sig.comp('Comp set median down 9%')], impact: { revpar: '+£3', occ: '+5 pts', profpar: '+£2k' }, intent: makeIntent('comp', 3, 'Competitor set median', 'Occupancy not below baseline', 'Next 14 days') },
+  { id: 'auto-york', hotel: 'York City Centre', region: 'North', portfolio: 'north', event: 'Booking pace ahead of plan', dates: 'Fri 18 – Sat 19 Dec', from: 'VR', to: 'RV', delta: 6, gbp: 6, hrs: 1, status: 'auto', requested: '09:38, Mon 14 Dec', rule: 'Booking pace vs LY ≥ +15% → push rate', signals: [sig.pace('+18%')], impact: { revpar: '+£5', occ: '−1 pt', profpar: '+£3k' }, intent: makeIntent('rate', 6, fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days') },
+  { id: 'auto-bristol', hotel: 'Bristol City Centre', region: 'South', portfolio: 'south', event: 'Soft midweek demand', dates: 'Tue 15 – Wed 16 Dec', from: 'VR', to: 'V', delta: -5, gbp: -5, hrs: 2, status: 'auto', requested: '08:42, Mon 14 Dec', rule: 'Forecast occupancy ≤ 55% → push volume', signals: [sig.occ('54%')], impact: { revpar: '+£2', occ: '+6 pts', profpar: '+£1k' }, intent: makeIntent('occupancy', 6, fcst, 'ARR no more than 10% below baseline', 'Next 14 days') },
+  { id: 'auto-leeds', hotel: 'Leeds City Centre', region: 'North', portfolio: 'north', event: 'Forecast occupancy above 92%', dates: 'Sat 19 Dec', from: 'RV', to: 'R', delta: 8, gbp: 7, hrs: 3, status: 'auto', requested: '07:30, Mon 14 Dec', rule: 'Forecast occupancy ≥ 92% → push rate', signals: [sig.occ('93%')], impact: { revpar: '+£6', occ: '−1 pt', profpar: '+£2k' }, intent: makeIntent('rate', 8, fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days') },
+  { id: 'auto-docklands', hotel: 'London Docklands', region: 'London', portfolio: 'london', event: 'Competitor rates drop', dates: 'Mon 21 Dec', from: 'VR', to: 'V', delta: -7, gbp: -9, hrs: 4, status: 'auto', requested: '06:40, Mon 14 Dec', rule: 'Competitor rate gap ≤ −8% → push volume', signals: [sig.comp('Comp set median down 9%')], impact: { revpar: '+£3', occ: '+5 pts', profpar: '+£2k' }, intent: makeIntent('comp', 3, 'Competitor set median', 'Occupancy not below baseline', 'Next 14 days') },
   // Previously approved and tracked
   { id: 'tr-nec', hotel: 'Birmingham NEC', region: 'Midlands', portfolio: 'midlands', event: 'Winter trade fair', dates: '1–3 Dec', from: 'VR', to: 'R', delta: 14, gbp: 16, hrs: 0, status: 'live', requested: '24 Nov', suggestedBy: 'Dan Moss', pmBy: 'Dan Moss', pmAt: '24 Nov', clBy: 'D. Ferreira', clAt: '24 Nov', liveAt: '24 Nov', signals: [sig.pace('+22%')], impact: { revpar: '+£14', occ: '−1 pt', profpar: '+£21k' }, outcome: 'RevPAR +6.2% vs forecast', intent: makeIntent('event', 5, fcst, 'None', '1–3 Dec', 'RevPAR') },
   { id: 'tr-edinburgh', hotel: 'Edinburgh Princes St', region: 'Scotland', portfolio: 'north', event: 'New Year selling faster than last year', dates: '28–31 Dec', from: 'RV', to: 'XR', delta: 18, gbp: 26, hrs: 0, status: 'live', requested: '8 Dec', suggestedBy: 'Aisha Khan', pmBy: 'Aisha Khan', pmAt: '8 Dec', clBy: 'R. Nkemelu', clAt: '8 Dec', liveAt: '8 Dec', signals: [sig.pace('+22%')], impact: { revpar: '+£24', occ: '−1 pt', profpar: '+£38k' }, outcome: 'Pace holding at +19%', intent: makeIntent('rate', 18, 'Same period last year', 'Booking pace stays above +15% vs last year', '28–31 Dec') },
@@ -358,24 +348,24 @@ const baseLogicChanges: LogicChange[] = [
 ]
 
 // For the demo, the engine handles the vast majority of changes: only a few need a person.
-const stillPending = new Set([WEMBLEY, 'kingscross', 'glasgow', 'brighton', 'manchester', 'nec'])
+const stillPending = new Set([WEMBLEY, 'kingscross', 'glasgow', 'nec'])
 const demoteRules: Record<string, string> = {
-  heathrow: 'Forecast occupancy ≥ 92% → move to R', brighton: 'Forecast occupancy ≤ 55% → move to V', manchester: 'Booking pace vs LY ≥ +15% → up one tier',
-  nec: 'Booking pace vs LY ≥ +15% → up one tier', rail: 'Competitor rate gap ≤ −8% → down one tier',
+  heathrow: 'Forecast occupancy ≥ 92% → push rate',
+  nec: 'Booking pace vs LY ≥ +15% → push rate', rail: 'Competitor rate gap ≤ −8% → push volume',
 }
 const autoRules: [string, string, ObjKey, string][] = [
-  ['Forecast occupancy above 92%', 'Forecast occupancy ≥ 92% → move to R', 'rate', 'RV'],
-  ['Soft midweek demand', 'Forecast occupancy ≤ 55% → move to V', 'occupancy', 'V'],
-  ['Booking pace ahead of last year', 'Booking pace vs LY ≥ +15% → up one tier', 'rate', 'RV'],
-  ['Competitor rates drop', 'Competitor rate gap ≤ −8% → down one tier', 'comp', 'V'],
+  ['Forecast occupancy above 92%', 'Forecast occupancy ≥ 92% → push rate', 'rate', 'RV'],
+  ['Soft midweek demand', 'Forecast occupancy ≤ 55% → push volume', 'occupancy', 'V'],
+  ['Booking pace ahead of last year', 'Booking pace vs LY ≥ +15% → push rate', 'rate', 'RV'],
+  ['Competitor rates drop', 'Competitor rate gap ≤ −8% → push volume', 'comp', 'V'],
 ]
-const generatedAuto: LogicChange[] = estateHotels.slice(2, 20).map((h, i) => {
+const generatedAuto: LogicChange[] = estateHotels.slice(0, 125).map((h, i) => {
   const [event, rule, obj, to] = autoRules[i % autoRules.length]
   const delta = ((i * 7) % 7 + 3) * (to === 'V' ? -1 : 1)
   const gbp = Math.round(delta * 0.9)
   const hh = String(9 - (i % 8)).padStart(2, '0')
   return {
-    id: `auto-gen-${i}`, hotel: h.name, region: h.region, portfolio: h.portfolio, event, dates: 'Next 14 days', from: 'VR', to: to as Code, delta, gbp, hrs: 1 + (i % 6), status: 'auto' as LStatus,
+    id: `auto-gen-${i}`, hotel: h.name, region: h.region, portfolio: h.portfolio, event, dates: 'Next 14 days', from: 'VR', to: to as Code, delta, gbp, hrs: i < 25 ? 1 + (i % 20) : 30 + (i % 90), status: 'auto' as LStatus,
     requested: `${hh}:${String((i * 13) % 60).padStart(2, '0')}, Mon 14 Dec`, rule, signals: [sig.occ(`${60 + ((i * 5) % 35)}%`)], impact: { revpar: `+£${2 + (i % 5)}`, occ: '+2 pts', profpar: `+£${1 + (i % 3)}k` },
     intent: makeIntent(obj, Math.abs(delta), fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days'),
   }
@@ -458,6 +448,7 @@ export const recentMoves = Array.from({ length: 612 }, (_, i) => {
 export const signalsList = ['Forecast occupancy', 'Booking pace vs last year', 'Competitor rate gap', 'Search demand index', 'Event category', 'Days to arrival']
 export const ops = ['<', '≤', '=', '≥', '>']
 export const thenOptions = ['XV', 'V', 'VR', 'RV', 'R', 'XR', 'Up one tier', 'Down one tier']
+export const thenLabel = (v: string) => (v === 'Up one tier' ? 'Push rate' : v === 'Down one tier' ? 'Push volume' : v in strategyWords ? strategyWords[v as Code] : v)
 export const signalUnit: Record<string, string> = { 'Forecast occupancy': '%', 'Booking pace vs last year': '%', 'Competitor rate gap': '%', 'Search demand index': '', 'Event category': '', 'Days to arrival': 'days' }
 
 export interface Rule {
@@ -483,12 +474,12 @@ export const initialRules: Rule[] = [
 /** The rule set by the commercial lead in journey 2. */
 export const storyRule: Rule = { id: 'r6', from: 'VR', signal: 'Search demand index', op: '≥', value: '140', then: 'RV', active: true, intent: 'rate' }
 
-export const ruleText = (r: Rule) => `${r.from === 'Any' ? '' : `When on ${r.from}, `}IF ${r.signal} ${r.op} ${r.value}${signalUnit[r.signal] && r.signal !== 'Event category' ? signalUnit[r.signal] : ''} THEN ${r.then.includes('tier') ? r.then.toLowerCase() : `move to ${r.then}`}`
+export const ruleText = (r: Rule) => `${r.from === 'Any' ? '' : `When on ${thenLabel(r.from)}, `}IF ${r.signal} ${r.op} ${r.value}${signalUnit[r.signal] && r.signal !== 'Event category' ? signalUnit[r.signal] : ''} THEN ${r.then.includes('tier') ? thenLabel(r.then).toLowerCase() : `move to ${thenLabel(r.then)}`}`
 
 export const initialLogicHistory: [string, string, string][] = [
   ['2 Dec', 'Alex Whitfield', 'Raised commercial lead approval threshold from 12% to 15%'],
   ['18 Nov', 'Priya Shah', 'Added rule: IF Competitor rate gap ≤ −8% THEN down one tier'],
-  ['4 Nov', 'Alex Whitfield', 'Added rule: IF Event category = A (major stadium) THEN move to XR'],
+  ['4 Nov', 'Alex Whitfield', 'Added rule: IF Event category = A (major stadium) THEN push rate to Extreme Rate'],
   ['21 Oct', 'Morgan Ellis', 'Set portfolio guardrails: floor £59, cap £249'],
 ]
 
@@ -519,18 +510,18 @@ export function scenariosFor(from: Code, dir: 'down' | 'up', arr: number): Scena
   const s = dir === 'down' ? -1 : 1
   const g = (pct: number) => Math.round((arr * pct) / 100)
   const t1 = tierAt(from, s), t2 = tierAt(from, 2 * s)
-  const n = (c: Code) => (c === from ? `Stay on ${c}` : `Move to ${c}`)
+  const n = (c: Code) => (c === from ? `Stay on ${strategyWords[c]}` : dir === 'down' ? `Push volume to ${strategyWords[c]}` : `Push rate to ${strategyWords[c]}`)
   return dir === 'down'
     ? [
         { key: 'stay', label: n(from), to: from, delta: 0, gbp: 0, occ: [-1, 1], revpar: [-1, 1], profpar: [-3, 1], conf: 84, note: 'Keep the current strategy and wait for demand to recover.' },
         { key: 'one', label: n(t1), to: t1, delta: -8, gbp: g(-8), occ: [5, 8], revpar: [2, 4], profpar: [12, 20], conf: 78, note: 'Competitive pricing to recover bookings.' },
-        { key: 'lever', label: `${t1} with a midweek offer`, to: t1, delta: -14, gbp: g(-14), occ: [8, 12], revpar: [3, 6], profpar: [18, 30], conf: 72, note: 'Volume pricing plus a 2-night midweek offer.' },
+        { key: 'lever', label: `${strategyWords[t1]} with a midweek offer`, to: t1, delta: -14, gbp: g(-14), occ: [8, 12], revpar: [3, 6], profpar: [18, 30], conf: 72, note: 'Volume pricing plus a 2-night midweek offer.' },
         { key: 'two', label: n(t2), to: t2, delta: -18, gbp: g(-18), occ: [11, 15], revpar: [0, 3], profpar: [4, 14], conf: 64, note: 'Lowest anchors to fill rooms, at a lower ARR.' },
       ]
     : [
         { key: 'stay', label: n(from), to: from, delta: 0, gbp: 0, occ: [-1, 1], revpar: [-1, 1], profpar: [-2, 2], conf: 84, note: 'Keep the current strategy.' },
-        { key: 'one', label: n(t1), to: t1, delta: 8, gbp: g(8), occ: [-2, 0], revpar: [5, 8], profpar: [10, 16], conf: 80, note: 'Lift rate one tier while demand is firm.' },
-        { key: 'lever', label: `${t1} with a 2-night minimum`, to: t1, delta: 12, gbp: g(12), occ: [-3, -1], revpar: [7, 11], profpar: [14, 22], conf: 74, note: 'Higher rate and a minimum stay on peak nights.' },
+        { key: 'one', label: n(t1), to: t1, delta: 8, gbp: g(8), occ: [-2, 0], revpar: [5, 8], profpar: [10, 16], conf: 80, note: 'Push rate one step while demand is firm.' },
+        { key: 'lever', label: `${strategyWords[t1]} with a 2-night minimum`, to: t1, delta: 12, gbp: g(12), occ: [-3, -1], revpar: [7, 11], profpar: [14, 22], conf: 74, note: 'Higher rate and a minimum stay on peak nights.' },
         { key: 'two', label: n(t2), to: t2, delta: 18, gbp: g(18), occ: [-6, -2], revpar: [8, 14], profpar: [12, 26], conf: 66, note: 'Highest anchors to maximise ARR.' },
       ]
 }

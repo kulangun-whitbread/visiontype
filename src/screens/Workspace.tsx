@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpDown, Bookmark, Check, CircleCheck, ChevronDown, ChevronRight, Info, Plus, Save, Search, Send, TriangleAlert, X } from 'lucide-react'
-import { codeInfo, codeOrder, codeTone, type WsFilter, type WsView, type AppState, type Code, type SetState } from '../data'
+import { codeInfo, codeOrder, codeTone, strategyLabel, type WsFilter, type WsView, type AppState, type Code, type SetState } from '../data'
 import { makeIntent, objectives, objKeys, targetText, windows, type ObjKey, approvalNeed, buildChange, clFor, directionFor, estateHotels, hotelByName, scopeOf, scopeLevels, countries, areaEvents, cityOf, roomTypes, rateTypes, channels, roomRows, rateRows, rateFor, teams, hash, type EstateHotel, inPortfolio, portfolioOf, projected, recommendedFor, routeSubmitted, scenariosFor, tierOf, who, workspaceScenarios, type LogicChange, type Scenario } from '../flow'
 import { Badge, Button, Card, Sub, cx, inputCls } from '../components/ui'
 import { HeatMap, perfBg, perfIndex } from '../components/charts'
@@ -259,10 +259,13 @@ function Explore({ st, set }: P) {
           </div>
           <div>
             <div className="eyebrow mb-1.5">Country</div>
-            <select aria-label="Country" value={[...countrySel][0] ?? ''} onChange={(e) => setCountries(new Set(e.target.value ? [e.target.value] : []))} className="h-9 w-full cursor-pointer rounded-lg border border-gray-200 bg-surface px-2.5 text-[13px] font-medium text-gray-900">
-              <option value="">All countries</option>
-              {[...new Set(pool.map(countryOf))].map((c) => <option key={c} value={c}>{c} ({pool.filter((h) => countryOf(h) === c).length})</option>)}
-            </select>
+            <span className="relative block">
+              <select aria-label="Country" value={[...countrySel][0] ?? ''} onChange={(e) => setCountries(new Set(e.target.value ? [e.target.value] : []))} className="h-9 w-full cursor-pointer appearance-none rounded-lg border border-gray-200 bg-surface px-2.5 pr-9 text-[13px] font-medium text-gray-900">
+                <option value="">All countries</option>
+                {[...new Set(pool.map(countryOf))].map((c) => <option key={c} value={c}>{c} ({pool.filter((h) => countryOf(h) === c).length})</option>)}
+              </select>
+              <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-gray-400" />
+            </span>
           </div>
           <details className="group" open>
             <summary className="eyebrow flex cursor-pointer list-none items-center justify-between">Location Type<ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></summary>
@@ -282,7 +285,7 @@ function Explore({ st, set }: P) {
           </details>
           <details className="group">
             <summary className="eyebrow flex cursor-pointer list-none items-center justify-between">Current strategy<ChevronDown className="size-3.5 transition-transform group-open:rotate-180" /></summary>
-            <div className="mt-1.5 grid grid-cols-2 gap-x-3">{(['V', 'VR', 'RV'] as Code[]).map((c) => <Check2 key={c} label={c} on={tiers.has(c)} onChange={() => setTiers(toggle(tiers, c))} count={pool.filter((h) => tierOf(h) === c).length} />)}</div>
+            <div className="mt-1.5 grid grid-cols-2 gap-x-3">{(['V', 'VR', 'RV'] as Code[]).map((c) => <Check2 key={c} label={strategyLabel(c)} on={tiers.has(c)} onChange={() => setTiers(toggle(tiers, c))} count={pool.filter((h) => tierOf(h) === c).length} />)}</div>
           </details>
         </div>
         {moreBelow && (
@@ -332,7 +335,7 @@ function Explore({ st, set }: P) {
         </div>
       </Card>
 
-      {chosen.length >= 2 ? <GroupView hotels={chosen} period={period} onClear={() => setPicked(new Set())} set={set} onBuild={openBuild} /> : level < 4 ? <ScopeView hotels={paneHotels} filtered={filtering} viewName={views.find((v) => v.id === f.view)?.name} scope={scope} period={period} drill={drill} set={set} onBuild={openBuild} segTitle={f.segments?.length === 1 && !f.view ? f.segments[0] : undefined} /> : <HotelView st={st} set={set} period={period} onBuild={openBuild} />}
+      {chosen.length >= 2 ? <GroupView hotels={chosen} period={period} onClear={() => setPicked(new Set())} set={set} onBuild={openBuild} /> : level < 4 ? <ScopeView hotels={paneHotels} filtered={filtering} viewName={views.find((v) => v.id === f.view)?.name} scope={scope} period={period} drill={drill} set={set} onBuild={openBuild} where={filterWhere(f).filter((part) => part !== (f.segments?.length === 1 && !f.view ? f.segments[0] : ''))} segTitle={f.segments?.length === 1 && !f.view ? f.segments[0] : undefined} /> : <HotelView st={st} set={set} period={period} onBuild={openBuild} />}
     </div>
     </div>
   )
@@ -468,11 +471,34 @@ function metricOf(hs: EstateHotel[], lens: Lens) {
   return { sort: t.occYoY, primary: `${Math.round(t.fcst)}%`, secondary: fmtPts(t.occYoY), tone: t.occYoY, badge: <Badge variant={tones.occ[t.occState]}>{t.occState}</Badge> }
 }
 
-const metricGrid = 'grid-cols-[minmax(0,1.6fr)_7.5rem_5.5rem_6.5rem]'
-const metricGridCount = 'grid-cols-[minmax(0,1.6fr)_3.5rem_7.5rem_5.5rem_6.5rem]'
+const metricGrid = 'grid-cols-[minmax(0,1.3fr)_7rem_8.25rem_6.25rem]'
+const metricGridCount = 'grid-cols-[minmax(0,1.3fr)_3.5rem_7rem_8.25rem_6.25rem]'
 const metricTone = (n: number) => (n > 0 ? 'text-positive' : n < 0 ? 'text-red-600' : 'text-gray-600')
 
-function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segTitle, onBuild }: { set: SetState; segTitle?: string; hotels: EstateHotel[]; filtered: boolean; viewName?: string; scope: string[]; period: string; drill: (path: string[], hotel?: string) => void; onBuild: (names: string[], ruleId: string) => void }) {
+function placeOf(hotels: EstateHotel[]) {
+  const regions = [...new Set(hotels.map((h) => h.region))]
+  const countries = [...new Set(hotels.map(countryOf))]
+  if (regions.length <= 3) return regions.join(', ')
+  if (countries.length === 1) return `${countries[0]} · ${regions.length} regions`
+  return `${countries.join(', ')} · ${regions.length} regions`
+}
+
+function filterWhere(f: WsFilter) {
+  const parts: string[] = []
+  if (f.countries?.length === 1) parts.push(f.countries[0])
+  else if (f.countries?.length) parts.push(f.countries.join(', '))
+  if (f.regions.length === 1) parts.push(f.regions[0])
+  else if (f.regions.length) parts.push(`${f.regions.length} regions`)
+  if (f.cities.length === 1) parts.push(f.cities[0])
+  else if (f.cities.length) parts.push(`${f.cities.length} cities`)
+  if (f.segments?.length === 1) parts.push(f.segments[0])
+  else if (f.segments?.length) parts.push(`${f.segments.length} location types`)
+  if (f.tiers.length) parts.push(f.tiers.map((c) => strategyLabel(c as Code)).join(', '))
+  if (f.q) parts.push(`“${f.q}”`)
+  return parts
+}
+
+function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segTitle, onBuild, where }: { set: SetState; segTitle?: string; hotels: EstateHotel[]; filtered: boolean; viewName?: string; scope: string[]; period: string; drill: (path: string[], hotel?: string) => void; onBuild: (names: string[], ruleId: string) => void; where: string[] }) {
   const level = scope.length
   const [tab, setTab] = useState<'table' | 'map'>('table')
   const [lens, setLens] = useState<Lens>('occ')
@@ -483,8 +509,7 @@ function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segT
   }
   const seed = periodSeed(period)
   const avg = (f: (h: EstateHotel) => number) => hotels.reduce((s, h) => s + f(h), 0) / hotels.length
-  const gap = avg((h) => h.gap), occ = avg((h) => h.occ), revpar = avg((h) => h.revpar)
-  const below = hotels.filter((h) => h.gap < -1).length
+  const gap = avg((h) => h.gap), occ = avg((h) => h.occ)
   const slots = periodSlots(period)
   const required = Math.min(92, occ + Math.abs(Math.min(0, gap)))
   const pace = slots.map((_, i) => Math.round(Math.min(98, occ - 4 + Math.sin((i + seed) * 1.3) * 3 + i * 1.2)))
@@ -504,7 +529,7 @@ function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segT
         <div>
           <div className="eyebrow">{segTitle ? 'Location type' : filtered ? 'Filtered View' : scopeLevels[level]}</div>
           <h2 className="mt-0.5 text-[22px] font-semibold tracking-tight text-gray-900">{title}</h2>
-          <div className="mt-1 text-sm text-gray-600">{periodLabel(period)} · {hotels.length} {hotels.length === 1 ? 'hotel' : 'hotels'}{filtered && !segTitle && ' · filtered'} · {below} behind plan · RevPAR vs plan <b className={cx('font-semibold', tradingFor(hotels).gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(tradingFor(hotels).gap)}</b></div>
+          <div className="mt-1 text-sm text-gray-600">{[periodLabel(period), `${hotels.length} ${hotels.length === 1 ? 'hotel' : 'hotels'}`, ...where].join(' · ')}</div>
           {segTitle && <div className="mt-0.5 text-xs text-gray-500">{segmentInfo[segTitle as keyof typeof segmentInfo]}</div>}
         </div>
         {event && <span className="max-w-xs text-right text-xs text-gray-500">{event}</span>}
@@ -523,7 +548,7 @@ function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segT
           <HeatMap points={hotels.map((h) => ({ id: h.name, lon: h.lon, lat: h.lat, gap: h.gap, onClick: () => drill(rl < 3 ? scopeOf(h).slice(0, rl + 1) : scopeOf(h), rl < 3 ? undefined : h.name), tip: <><div className="font-semibold text-gray-900">{h.name}</div><div className={h.gap < 0 ? 'text-red-600' : 'text-positive'}>{h.gap >= 0 ? '+' : '−'}{Math.abs(h.gap)}% vs plan</div></> }))} />
         ) : (
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">
-        <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', cols)}><span>{childName}</span>{rl < 3 && <span className="text-right">Hotels</span>}{heads.map((h) => <span key={h} className="text-right">{h}</span>)}</div>
+        <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', cols)}><span>{childName}</span>{rl < 3 && <span className="text-right">Hotels</span>}{heads.map((h) => <span key={h} className="text-right whitespace-nowrap">{h}</span>)}</div>
         {rows.map((r) => ({ ...r, metric: metricOf(r.hs, lens) })).sort((a, b) => a.metric.sort - b.metric.sort).map(({ name, hs, metric }) => (
             <button key={name} onClick={() => (rl < 3 ? drill(scopeOf(hs[0]).slice(0, rl + 1)) : drill(scopeOf(hs[0]), name))} className={cx('grid w-full cursor-pointer items-center gap-3 border-b border-gray-100 py-2.5 text-left text-sm last:border-b-0 hover:bg-gray-50', cols)}>
               <span className="truncate font-medium text-gray-900">{name}</span>
@@ -542,18 +567,17 @@ function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segT
 
 function GroupView({ hotels, period, onClear, set, onBuild }: { hotels: EstateHotel[]; period: string; onClear: () => void; set: SetState; onBuild: (names: string[], ruleId: string) => void }) {
   const avg = (f: (h: EstateHotel) => number) => hotels.reduce((s, h) => s + f(h), 0) / hotels.length
-  const below = hotels.filter((h) => h.gap < -1).length
   const gap = avg((h) => h.gap)
   const occ = avg((h) => h.occ)
   const [lens, setLens] = useState<Lens>('occ')
   const heads = metricCols(lens)
-  const groupGrid = 'grid-cols-[minmax(0,1.6fr)_4.5rem_7.5rem_5.5rem_6.5rem]'
+  const groupGrid = 'grid-cols-[minmax(0,1.3fr)_4.5rem_7rem_8.25rem_6.25rem]'
   return (
     <Card className="min-w-0 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h2 className="text-[22px] font-semibold tracking-tight text-gray-900">{hotels.length} hotels selected</h2>
-          <div className="mt-1 text-sm text-gray-600">{periodLabel(period)} · {[...new Set(hotels.map((h) => h.region))].join(', ')} · {below} behind plan · RevPAR vs plan <b className={cx('font-semibold', tradingFor(hotels).gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(tradingFor(hotels).gap)}</b></div>
+          <div className="mt-1 text-sm text-gray-600">{periodLabel(period)} · {placeOf(hotels)}</div>
         </div>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={onClear}>Clear selection</Button>
@@ -563,7 +587,7 @@ function GroupView({ hotels, period, onClear, set, onBuild }: { hotels: EstateHo
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">Hotels <span className="font-normal text-gray-500 tabular">{hotels.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">
-        <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', groupGrid)}><span>Hotel</span><span>Strategy</span>{heads.map((h) => <span key={h} className="text-right">{h}</span>)}</div>
+        <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', groupGrid)}><span>Hotel</span><span>Strategy</span>{heads.map((h) => <span key={h} className="text-right whitespace-nowrap">{h}</span>)}</div>
         {[...hotels].sort((a, b) => metricOf([a], lens).sort - metricOf([b], lens).sort).map((h) => {
           const metric = metricOf([h], lens)
           return (
@@ -735,7 +759,7 @@ function Build({ st, set, scen, revising }: P & { scen: Scenario[]; revising?: L
       {success && (
         <SuccessDialog
           title="Change applied"
-          body={`Your pricing change for ${h.name} (${base} → ${o.to}) has been applied.`}
+          body={`Your pricing change for ${h.name} (${strategyLabel(base)} → ${strategyLabel(o.to)}) has been applied.`}
           tracked={track}
           onProgress={() => set(success.jump)}
           onClose={() => set({ wsMode: 'explore', reviseOf: null })}
@@ -1176,7 +1200,7 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
   const tierBar = (label: string, segs: { code: Code; n: number }[]) => (
     <div className="flex items-center gap-3">
       <span className="w-[4.75rem] flex-none text-xs text-gray-500">{label}</span>
-      <div className="flex h-8 min-w-0 flex-1 gap-0.5">{segs.map((m) => <span key={m.code} className={cx('flex min-w-0 items-center justify-center overflow-hidden rounded-md border px-1 text-[12px] font-semibold whitespace-nowrap tabular', codeTone[m.code])} style={{ flex: `${m.n} 1 0` }}>{m.code}: {m.n}</span>)}</div>
+      <div className="flex h-8 min-w-0 flex-1 gap-0.5">{segs.map((m) => <span key={m.code} title={strategyLabel(m.code)} className={cx('flex min-w-0 items-center justify-center overflow-hidden rounded-md border px-1 text-[11px] font-semibold tabular', codeTone[m.code])} style={{ flex: `${m.n} 1 0` }}><span className="truncate">{strategyLabel(m.code)} {m.n}</span></span>)}</div>
     </div>
   )
   const names = (hs: string[]) => hs.length <= 3 ? hs.join(', ') : `${hs.slice(0, 3).join(', ')} and ${hs.length - 3} more`
@@ -1281,9 +1305,9 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
               <div className="text-[14px] font-semibold text-gray-900">Strategy setting</div>
               <div className="mt-0.5 text-xs text-gray-500">Applies to {rooms.size} room {rooms.size === 1 ? 'type' : 'types'} on {chans.size} {chans.size === 1 ? 'channel' : 'channels'}</div>
             </div>
-            <Segmented quiet items={[['direction', 'A · Slider'], ['codes', 'B · Codes'], ['both', 'C · Both']]} value={strategyView} onChange={(v) => { setStrategyView(v); setPinned({}) }} />
+            <Segmented quiet items={[['direction', 'A · Slider'], ['codes', 'B · Volume and rate'], ['both', 'C · Both']]} value={strategyView} onChange={(v) => { setStrategyView(v); setPinned({}) }} />
           </div>
-          {hotels.length === 0 ? <p className="mt-2 text-sm text-gray-500">Choose hotels to see the mix of strategy tiers.</p> : (
+          {hotels.length === 0 ? <p className="mt-2 text-sm text-gray-500">Choose hotels to see the mix of volume and rate.</p> : (
             <>
               {strategyView !== 'direction' && <div className="mt-3 flex flex-col gap-1.5">{tierBar('Now', mixNow)}{tierBar('Proposed', mixAfter)}</div>}
               {strategyView !== 'codes' && (
@@ -1310,10 +1334,10 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
                             <CodeChip code={m.code} />
                             <div className="text-[13px] leading-tight"><b className="font-semibold text-gray-900 tabular">{m.hotels.length} {m.hotels.length === 1 ? 'hotel' : 'hotels'}</b><div className="text-xs text-gray-500">{Math.abs(st0) < 0.05 ? 'No change' : `Moves ${Number(Math.abs(st0).toFixed(1))} ${Number(Math.abs(st0).toFixed(1)) === 1 ? 'tier' : 'tiers'}`}</div></div>
                           </div>
-                          <div role="radiogroup" aria-label={`New tier for ${m.code} hotels`} className="grid grid-cols-6 gap-1.5">
+                          <div role="radiogroup" aria-label={`New setting for ${strategyLabel(m.code)} hotels`} className="grid grid-cols-6 gap-1.5">
                             {tierRow.map((t, i) => (
                               <div key={t} className="flex flex-col items-center gap-1">
-                                <button type="button" role="radio" aria-checked={t === target} aria-label={i === cur ? `${t}, current tier` : `Move ${m.code} hotels to ${t}`} onClick={() => strategyView === 'codes' ? setMove(m.code, i - cur) : setPinned({ ...pinned, [m.code]: i - cur })} className={cx('h-9 w-full cursor-pointer rounded-lg border text-[13px] font-medium transition-colors', t === target ? codeTone[t] + ' font-semibold' : 'border-gray-200 bg-surface text-gray-600 hover:bg-gray-50', i === cur && t !== target && 'border-dashed border-gray-500')}>{t}</button>
+                                <button type="button" role="radio" aria-checked={t === target} aria-label={i === cur ? `${strategyLabel(t)}, current setting` : `Move ${strategyLabel(m.code)} hotels to ${strategyLabel(t)}`} onClick={() => strategyView === 'codes' ? setMove(m.code, i - cur) : setPinned({ ...pinned, [m.code]: i - cur })} className={cx('flex h-9 w-full cursor-pointer items-center justify-center rounded-lg border px-0.5 text-center text-[10px] leading-tight font-medium transition-colors', t === target ? codeTone[t] + ' font-semibold' : 'border-gray-200 bg-surface text-gray-600 hover:bg-gray-50', i === cur && t !== target && 'border-dashed border-gray-500')}><span className="line-clamp-2">{strategyLabel(t)}</span></button>
                                 <span className={cx('text-[11px] text-gray-500', i !== cur && 'invisible')} aria-hidden={i !== cur}>Now</span>
                               </div>
                             ))}

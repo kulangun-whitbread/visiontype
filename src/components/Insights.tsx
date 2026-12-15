@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowRight, Lightbulb, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, ChevronDown, Lightbulb, SlidersHorizontal } from 'lucide-react'
 import { FlexChart, OffModelChart, PaceChart, RevenueChart } from './MetricCharts'
 import type { SetState, Variant } from '../data'
 import type { EstateHotel } from '../flow'
@@ -84,7 +84,7 @@ const rowStyle = (n: number) => ({ gridTemplateColumns: `minmax(0,1.6fr) ${Array
 
 function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens; t: Trading; seed: string; many: boolean; hotels: EstateHotel[]; tab0?: 'anchors' | 'bands' | 'discounts' | null; occExtra?: React.ReactNode }) {
   const d = drillFor(seed, t)
-  const [flexTab, setFlexTab] = useState<'anchors' | 'bands' | 'discounts'>(tab0 ?? 'anchors')
+  const [flexTab, setFlexTab] = useState<'bands' | 'discounts'>(tab0 === 'discounts' ? 'discounts' : 'bands')
   const [offTab, setOffTab] = useState<'where' | 'week'>('where')
   const avg = many ? 'Average across the hotels in view. ' : ''
 
@@ -93,23 +93,10 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
       <div>
         <FlexChart seed={seed} flexYoY={t.flexYoY} />
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-6">
-          <div><div className="text-[15px] font-semibold leading-5 text-gray-900">What is behind flex rate</div><div className="mt-1.5 text-xs text-gray-500">{avg}The three levers that set rate: price anchors, price bands and the discount model.</div></div>
-          <Tabs items={[['anchors', 'Price anchors'], ['bands', 'Price bands'], ['discounts', 'Discount model']]} value={flexTab} onChange={setFlexTab} />
+          <div><div className="text-[15px] font-semibold leading-5 text-gray-900">What is behind flex rate</div><div className="mt-1.5 text-xs text-gray-500">{avg}Price bands and the discount model.</div></div>
+          <Tabs items={[['bands', 'Price bands'], ['discounts', 'Discount model']]} value={flexTab} onChange={setFlexTab} />
         </div>
         <div className="mt-4">
-          {flexTab === 'anchors' && (
-            <>
-              <Head cols={['Anchor', 'Now (BAR)', 'Last year', 'Change', 'Set by']} />
-              {d.anchors.map((a) => (
-                <div key={a.label} className={rowCls} style={rowStyle(5)}>
-                  <span className="font-medium text-gray-900">{a.label}</span><span className="text-right">BAR {a.now}</span><span className="text-right text-gray-500">BAR {a.ly}</span>
-                  <span className={cx('text-right font-semibold', tone(a.now - a.ly))}>{signed(a.now - a.ly)} steps</span>
-                  <span className="text-right">{a.off ? <Badge variant="warning">Off model</Badge> : <span className="text-gray-500">Model</span>}</span>
-                </div>
-              ))}
-              <p className="mt-2 text-xs text-gray-500">Off-model anchors are set by hand and do not follow the calculated strategy. They are the first place to look when rate and demand disagree.</p>
-            </>
-          )}
           {flexTab === 'bands' && (
             <>
               <Head cols={['Price band', 'Site nights', 'Overpriced', 'Priced correctly', 'Underpriced']} />
@@ -317,13 +304,12 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
  */
 export function InsightsBlock({ hotels, set, seed, lens0, onLens, tab0, occExtra, onBuild }: { hotels: EstateHotel[]; set: SetState; seed: string; lens0?: Lens | null; onLens?: (lens: Lens) => void; tab0?: 'anchors' | 'bands' | 'discounts' | null; occExtra?: React.ReactNode; onBuild?: (names: string[], ruleId: string) => void }) {
   const t = tradingFor(hotels)
-  const insights = insightsFor(hotels)
+  const insights = insightsFor(hotels).slice(0, 2)
   const [pick, setPick] = useState<Lens>(lens0 ?? 'occ')
-  /** One metric is always open, occupancy by default. Its detail and its insights sit directly under the cards. */
+  const [insightsOpen, setInsightsOpen] = useState(false)
+  /** One metric is always open, occupancy by default. Insights stay the same whichever metric is open. */
   const sel = pick
   const choose = (l: Lens) => { setPick(l); onLens?.(l) }
-  const shown = insights.filter((i) => i.rule.lens === sel || i.rule.also?.includes(sel))
-  const label: Record<Lens, string> = { occ: 'Occupancy', flex: 'Flex rate', pace: 'Pace position', rev: 'Revenue', off: 'Off model' }
   const worst = (hs: EstateHotel[]) => [...hs].sort((a, b) => a.gap - b.gap)[0]?.name
   const many = hotels.length > 1
 
@@ -334,12 +320,14 @@ export function InsightsBlock({ hotels, set, seed, lens0, onLens, tab0, occExtra
       <div className="rounded-xl border border-gray-200 p-5"><Drilldown key={sel} lens={sel} t={t} seed={seed} many={many} hotels={hotels} tab0={tab0} occExtra={occExtra} /></div>
 
       <div>
-        <div className="flex items-center gap-2 text-[15px] font-semibold text-gray-900"><Lightbulb className="size-4 text-amber-600" />Insights for {label[sel].toLowerCase()}</div>
-        {shown.length === 0 ? (
-          <p className="mt-2 text-sm text-gray-600">No recommendations for {label[sel].toLowerCase()} right now. It is tracking last year.</p>
-        ) : (
+        <button type="button" aria-expanded={insightsOpen} onClick={() => setInsightsOpen(!insightsOpen)} className="flex cursor-pointer items-center gap-2 text-[15px] font-semibold text-gray-900">
+          Insights<Lightbulb className="size-4 text-amber-600" />
+          <ChevronDown className={cx('size-4 text-gray-400 transition-transform', insightsOpen && 'rotate-180')} />
+        </button>
+        {insightsOpen && insights.length === 0 && <p className="mt-2 text-sm text-gray-600">No insights for this view right now.</p>}
+        {insightsOpen && insights.length > 0 && (
           <div className="mt-3 flex flex-col gap-3">
-            {shown.slice(0, 4).map(({ rule, hotels: hit, t: it }) => (
+            {insights.map(({ rule, hotels: hit, t: it }) => (
               <Card key={rule.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-start md:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">

@@ -10,7 +10,7 @@ type Alert = { id: string; icon: typeof Bell; tone: Tone; title: string; body: s
 
 /** Dummy alerts for the prototype. Each one opens the screen it is about. */
 const alerts: Alert[] = [
-  { id: 'a1', icon: TriangleAlert, tone: 'red', title: 'Approval needed: London Wembley Park', body: 'VR → XR for Fri 18 – Sun 20 Dec is waiting for your decision.', when: '12 min ago', go: { screen: 'approvals', selL: WEMBLEY, lfilter: 'all' } },
+  { id: 'a1', icon: TriangleAlert, tone: 'red', title: 'Approval needed: London Wembley Park', body: 'Push rate, from Volume-leaning to Extreme Rate, for Fri 18 – Sun 20 Dec is waiting for your decision.', when: '12 min ago', go: { screen: 'approvals', selL: WEMBLEY, lfilter: 'all' } },
   { id: 'a2', icon: TrendingDown, tone: 'red', title: 'Aberdeen City is 12.4% behind plan', body: 'Offshore energy conference moved away. Open it in Workspace to model options.', when: '38 min ago', go: { screen: 'workspace', wsMode: 'explore', wsHotel: 'Aberdeen City', wsScope: scopeOf(hotelByName('Aberdeen City')), reviseOf: null } },
   { id: 'a3', icon: TrendingUp, tone: 'amber', title: 'Competitor rates up 26% near Wembley', body: 'The comp set lifted rates after the concert announcement. We are £41 below the median.', when: '1 hr ago', go: { screen: 'approvals', selL: WEMBLEY } },
   { id: 'a4', icon: Clock, tone: 'amber', title: 'Germany data is 31 minutes old', body: 'Demand feed for the Germany portfolio is delayed. Forecasts may lag slightly.', when: '1 hr ago', go: {} },

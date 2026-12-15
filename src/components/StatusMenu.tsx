@@ -1,8 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Check, ChevronDown } from 'lucide-react'
 import { cx } from './ui'
 
-export default function StatusMenu<K extends string>({ value, options, onChange, urgentKey, emphasise }: { value: K; options: { k: K; l: string; n: number; g?: string }[]; onChange: (k: K) => void; urgentKey?: K; emphasise?: boolean }) {
+export default function StatusMenu<K extends string>({ value, options, onChange, urgentKey, emphasise, aside }: { value: K; options: { k: K; l: string; n: number; g?: string }[]; onChange: (k: K) => void; urgentKey?: K; emphasise?: boolean; aside?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [hi, setHi] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
@@ -28,13 +28,16 @@ export default function StatusMenu<K extends string>({ value, options, onChange,
     else if (e.key === 'Enter') { e.preventDefault(); if (sorted[hi].n > 0 || sorted[hi].k === options[0].k) pick(sorted[hi].k) }
   }
   return (
-    <div ref={ref} className="relative flex items-center gap-2.5" onKeyDown={onKey}>
-      <span id="status-label" className="text-xs text-gray-500">Status</span>
-      <button aria-labelledby="status-label" aria-haspopup="listbox" aria-expanded={open} onClick={() => { setHi(Math.max(0, sorted.findIndex((o) => o.k === value))); setOpen(!open) }} className={cx('inline-flex h-10 w-44 cursor-pointer whitespace-nowrap items-center gap-2 rounded-lg border px-3.5 py-2 text-[13px] font-medium', active ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-gray-200 bg-surface text-gray-700 hover:border-gray-300')}>
+    <div ref={ref} className="relative flex w-full flex-col items-start gap-1.5" onKeyDown={onKey}>
+      <span className="flex w-full items-center justify-between gap-3">
+        <span id="status-label" className="eyebrow">Status</span>
+        {aside}
+      </span>
+      <button aria-labelledby="status-label" aria-haspopup="listbox" aria-expanded={open} onClick={() => { setHi(Math.max(0, sorted.findIndex((o) => o.k === value))); setOpen(!open) }} className={cx('inline-flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-[13px] font-medium', active ? 'border-brand-300 bg-brand-50 text-brand-700' : 'border-gray-200 bg-surface text-gray-700 hover:border-gray-300')}>
         <span className="text-left">{cur.l}</span><span className={cx('rounded px-1.5 text-xs font-semibold', value === urgentKey && cur.n > 0 ? 'bg-red-600 text-white' : 'bg-gray-100 text-gray-700')}>{cur.n}</span><ChevronDown className="ml-auto size-3.5" />
       </button>
       {open && (
-        <ul role="listbox" aria-label="Status" className="absolute top-full right-0 z-30 mt-1 w-56 rounded-xl border border-gray-200 bg-surface p-1 shadow-lg">
+        <ul role="listbox" aria-label="Status" className="absolute top-full left-0 z-30 mt-1 w-full min-w-56 rounded-xl border border-gray-200 bg-surface p-1 shadow-lg">
           {sorted.map((o, i) => {
             const off = o.n === 0 && o.k !== options[0].k
             const head = o.g && o.g !== sorted[i - 1]?.g

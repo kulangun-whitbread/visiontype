@@ -1,10 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowLeft, ChevronDown, ChevronRight, Lock, Plus, Trash2, Users } from 'lucide-react'
 import { codeInfo, codeOrder, type AppState, type SetState } from '../data'
-import { objectives, objKeys, type ObjKey, approvalNeed, estateHotels, models, ops, personas, who, portfolioOf, recentMoves, ruleText, signalsList, signalUnit, thenOptions, tradingDirector, type Rule, type Thresholds } from '../flow'
+import { objectives, objKeys, type ObjKey, approvalNeed, estateHotels, models, ops, personas, who, portfolioOf, recentMoves, ruleText, signalsList, signalUnit, thenLabel, thenOptions, tradingDirector, type Rule, type Thresholds } from '../flow'
 import { Badge, Button, Card, Sub, Toggle, cx, inputCls } from '../components/ui'
 import { StackedBar, UKMap } from '../components/charts'
-import { CodeChip } from './Estate'
 
 type P = { st: AppState; set: SetState }
 
@@ -169,10 +168,8 @@ function ModelLogic({ st, set }: P) {
         <div className="mt-5 grid grid-cols-6 items-end gap-2">
           {codeOrder.slice(0, 6).map((c, i) => (
             <div key={c} className="flex flex-col gap-1.5">
-              <div className="rounded-t-lg border border-b-0 border-gray-200 bg-gradient-to-t from-gray-50 to-surface px-2.5 pt-2" style={{ height: 44 + i * 16 }}>
-                <CodeChip code={c} />
-              </div>
-              <div className="text-[12.5px] font-semibold text-gray-900">{codeInfo[c].label}</div>
+              <div className="rounded-t-lg border border-b-0 border-gray-200 bg-gradient-to-t from-gray-50 to-surface px-2 pt-2" style={{ height: 44 + i * 16 }} />
+              <div className="text-[12px] leading-tight font-semibold text-gray-900">{codeInfo[c].label}</div>
               <div className="text-[11px] text-gray-500">Demand {bands[i]}</div>
             </div>
           ))}
@@ -182,7 +179,6 @@ function ModelLogic({ st, set }: P) {
           <div className="mt-5 grid grid-cols-1 gap-3 border-t border-gray-100 pt-5 md:grid-cols-2">
             {codeOrder.map((c) => (
               <div key={c} className="flex gap-3 text-[12.5px]">
-                <span className="w-16 flex-none"><CodeChip code={c} /></span>
                 <span><b className="font-semibold text-gray-900">{codeInfo[c].label}.</b> <span className="text-gray-700">{codeInfo[c].desc}</span> <span className="text-gray-500">When to use: {codeInfo[c].when}</span></span>
               </div>
             ))}
@@ -295,7 +291,7 @@ function ModelLogic({ st, set }: P) {
             <span className="eyebrow">Strategy</span><span className="eyebrow">Volume</span><span className="eyebrow">Rate</span><span className="eyebrow">Cap</span>
             {codeOrder.slice(0, 6).map((c) => (
               <div key={c} className="contents">
-                <span className="flex items-center gap-1.5"><CodeChip code={c} /><span className="truncate text-gray-700">{codeInfo[c].label}</span></span>
+                <span className="flex items-center gap-1.5"><span className="truncate text-gray-700">{codeInfo[c].label}</span></span>
                 {(['volume', 'rate', 'cap'] as const).map((k) => (
                   <input key={k} aria-label={`${codeInfo[c].label} ${k} anchor`} type="number" value={anchors[c][k]} onChange={(e) => setAnchors({ ...anchors, [c]: { ...anchors[c], [k]: +e.target.value } })} className="h-7 w-full rounded-md border border-gray-200 px-2 text-[12.5px] tabular" />
                 ))}
@@ -325,7 +321,7 @@ function ModelLogic({ st, set }: P) {
 function Sel({ value, onChange, options, label }: { value: string; onChange: (v: string) => void; options: string[]; label: string }) {
   return (
     <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)} className="h-9 cursor-pointer rounded-lg border border-gray-200 bg-surface px-2.5 text-[13px] font-medium text-gray-900 shadow-xs">
-      {options.map((o) => <option key={o} value={o}>{codeOrder.includes(o as never) ? `${o} · ${codeInfo[o as keyof typeof codeInfo].label}` : o}</option>)}
+      {options.map((o) => <option key={o} value={o}>{thenLabel(o)}</option>)}
     </select>
   )
 }
@@ -335,11 +331,11 @@ function RuleSentence({ r }: { r: Rule }) {
   const isTier = codeOrder.includes(r.then as never)
   return (
     <span className="flex flex-wrap items-center gap-1.5 text-gray-700">
-      {r.from !== 'Any' && <><span className="text-gray-500">When on</span><CodeChip code={r.from as never} /></>}
+      {r.from !== 'Any' && <><span className="text-gray-500">When on</span><b className="font-semibold text-gray-900">{thenLabel(r.from)}</b></>}
       <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10.5px] font-bold text-gray-700">IF</span>
       <b className="font-semibold text-gray-900">{r.signal}</b> {r.op} <b className="font-semibold text-gray-900">{r.value}{unit}</b>
       <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10.5px] font-bold text-gray-700">THEN</span>
-      {isTier ? <><span>move to</span><CodeChip code={r.then as never} /><span className="text-gray-500">{codeInfo[r.then as keyof typeof codeInfo].label}</span></> : <b className="font-semibold text-gray-900">{r.then.toLowerCase()}</b>}
+      {isTier ? <><span>move to</span><b className="font-semibold text-gray-900">{thenLabel(r.then)}</b></> : <b className="font-semibold text-gray-900">{thenLabel(r.then).toLowerCase()}</b>}
       <span className="rounded-md bg-brand-50 px-1.5 py-0.5 text-[11px] font-medium text-brand-700">{objectives[r.intent].label}</span>
     </span>
   )

@@ -1,10 +1,12 @@
 import { useState, type ReactNode } from 'react'
 import { ArrowRight, Check, Search, X, CircleCheck, Download, Loader2, Radio, ThumbsDown, ThumbsUp, TriangleAlert, Undo2 } from 'lucide-react'
-import type { AppState, SetState } from '../data'
+import { strategyLabel, type AppState, type SetState } from '../data'
 import { awaitingText, ABERDEEN, intentShort, objectives, approvalNeed, clFor, effStatus, inPortfolio, pmFor, who, WEMBLEY, type Clock, type LogicChange } from '../flow'
 import { Badge, Button, Card, Pill, Sub, cx } from '../components/ui'
 import { Columns } from '../components/charts'
 import StatusMenu from '../components/StatusMenu'
+import PeriodPicker from '../components/PeriodPicker'
+import { periodMatchesLabel } from '../period'
 import { StrategyTag } from './Estate'
 
 type P = { st: AppState; set: SetState }
@@ -63,10 +65,12 @@ function StatusOutcome({ st, set }: P) {
   const labels: [AppState['rfilter'], string][] = [['all', 'All'], ['awaiting', 'Needs approval'], ['processing', 'Processing'], ['live', 'Live'], ['returned', 'Returned']]
   const [trackedOnly, setTrackedOnly] = useState(st.rfilter === 'tracked')
   const [q, setQ] = useState('')
+  const [period, setPeriod] = useState('')
   const status = st.rfilter === 'tracked' ? 'all' : st.rfilter
-  const count = (k: AppState['rfilter']) => list.filter((c) => groups[k](c) && (!trackedOnly || groups.tracked(c))).length
-  const shown = list.filter((c) => groups[status](c) && (!trackedOnly || groups.tracked(c)) && (!q || `${c.hotel} ${c.event}`.toLowerCase().includes(q.toLowerCase())))
-  const sel = st.lchanges.find((c) => c.id === st.selR) || shown[0]
+  const dated = list.filter((c) => periodMatchesLabel(period, c.dates))
+  const count = (k: AppState['rfilter']) => dated.filter((c) => groups[k](c) && (!trackedOnly || groups.tracked(c))).length
+  const shown = dated.filter((c) => groups[status](c) && (!trackedOnly || groups.tracked(c)) && (!q || `${c.hotel} ${c.event}`.toLowerCase().includes(q.toLowerCase())))
+  const sel = shown.find((c) => c.id === st.selR) || shown[0]
 
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
@@ -78,10 +82,21 @@ function StatusOutcome({ st, set }: P) {
             {q && <button aria-label="Clear search" onClick={() => setQ('')} className="cursor-pointer text-gray-400 hover:text-gray-700"><X className="size-4" /></button>}
           </label>
           <div className="flex flex-col items-start gap-3 py-1">
-            <StatusMenu urgentKey="awaiting" value={status} options={labels.map(([k, l]) => ({ k, l, n: count(k) }))} onChange={(k) => set({ rfilter: k })} />
-            <label className="flex cursor-pointer items-center gap-2 text-[13px] whitespace-nowrap text-gray-700">
-              <input type="checkbox" checked={trackedOnly} onChange={() => setTrackedOnly(!trackedOnly)} className="size-4 cursor-pointer rounded border-gray-300 accent-[var(--color-brand-600)]" />Tracked only
-            </label>
+            <StatusMenu
+              urgentKey="awaiting"
+              value={status}
+              options={labels.map(([k, l]) => ({ k, l, n: count(k) }))}
+              onChange={(k) => set({ rfilter: k })}
+              aside={(
+                <label className="flex cursor-pointer items-center gap-2 text-[13px] whitespace-nowrap text-gray-700">
+                  <input type="checkbox" checked={trackedOnly} onChange={() => setTrackedOnly(!trackedOnly)} className="size-4 cursor-pointer rounded border-gray-300 accent-[var(--color-brand-600)]" />Tracked only
+                </label>
+              )}
+            />
+            <div className="w-full">
+              <div className="eyebrow mb-1.5">Planning period</div>
+              <PeriodPicker value={period} onChange={setPeriod} />
+            </div>
           </div>
         </div>
         <div className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto">
@@ -175,7 +190,7 @@ function Detail({ c, st, set }: P & { c: LogicChange }) {
               <div className="mt-1 text-xs font-normal text-gray-500">vs {c.intent.baseline.toLowerCase()} · {c.intent.window}</div>
             </Box>
             <Box label="Result so far"><span className="flex items-start gap-2"><span className={cx('mt-1.5 size-2.5 flex-none rounded-full', ragDot[vd.rag])} />{vd.result}</span></Box>
-            <Box label="Recommended vs actioned">{c.version && c.version > 1 ? `Engine recommended a different option; actioned version ${c.version} (${c.to})` : `Actioned as recommended (${c.to})`}</Box>
+            <Box label="Recommended vs actioned">{c.version && c.version > 1 ? `Engine recommended a different option; actioned version ${c.version} (${strategyLabel(c.to)})` : `Actioned as recommended (${strategyLabel(c.to)})`}</Box>
           </div>
           {c.status === 'live' && (
             <RightDecision key={c.id} id={c.id} st={st} set={set} />

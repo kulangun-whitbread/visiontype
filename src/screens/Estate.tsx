@@ -6,21 +6,17 @@ import { Params, StrategyBuilder, Strategies } from './Rules'
 import { portfolioOf } from '../flow'
 
 export function CodeChip({ code, big }: { code: Code; big?: boolean }) {
+  const name = codeName(code)
   return (
-    <span title={codeName(code)} className={cx('inline-flex items-center justify-center rounded-md border font-semibold tracking-wide whitespace-nowrap', codeTone[code], big ? 'h-8 min-w-11 px-2 text-sm' : 'h-5 min-w-8 px-1.5 text-[11px]')}>
-      {codeInfo[code].tier}
+    <span title={name} className={cx('inline-flex max-w-full items-center rounded-md border font-semibold', codeTone[code], big ? 'h-8 px-2.5 text-sm' : 'h-5 px-1.5 text-[11px]')}>
+      <span className="truncate">{name}</span>
     </span>
   )
 }
 
-/** Strategy tier chip followed by its plain-language name. */
+/** Plain-language strategy name, in the same colour as the old tier chip. */
 export function StrategyTag({ code }: { code: Code }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <CodeChip code={code} />
-      <span>{codeInfo[code].label}</span>
-    </span>
-  )
+  return <CodeChip code={code} />
 }
 
 const segments = [
@@ -223,7 +219,6 @@ function SegmentPanel({ segment: s, onClose, onHotel }: { segment: Segment; onCl
               <div className="mt-1 text-xs leading-relaxed text-gray-600">{codeInfo[s.code].desc}</div>
               <div className="mt-2 text-xs text-gray-500">Drill down to inspect ladder settings, pricing anchors and site nights.</div>
             </div>
-            <CodeChip code={s.code} big />
           </div>
           <Button className="mt-4 w-full" onClick={onHotel} iconRight={<ArrowRight />}>View hotels and site nights</Button>
         </Card>
@@ -282,12 +277,11 @@ function StrategyDraft({ picked, code, setCode, anchors, setAnchors, onClose, on
                     key={c}
                     onClick={() => setCode(c)}
                     className={cx(
-                      'grid cursor-pointer grid-cols-[72px_minmax(0,1fr)] items-start gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors',
+                      'flex cursor-pointer flex-col items-start gap-1 rounded-xl border px-3.5 py-3 text-left transition-colors',
                       c === 'OFF' && 'mt-2',
                       on ? 'border-brand-400 bg-brand-50 ring-1 ring-brand-300' : 'border-gray-200 hover:border-gray-300',
                     )}
                   >
-                    <span><CodeChip code={c} /></span>
                     <span className="min-w-0">
                       <span className="flex items-center gap-2">
                         <b className="text-sm font-semibold text-gray-900">{codeInfo[c].label}</b>

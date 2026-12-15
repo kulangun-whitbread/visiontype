@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, History, Lock, TrendingUp } from 'lucide-react'
-import type { Code } from '../data'
+import { strategyLabel, type Code } from '../data'
 import { hash } from '../flow'
 import { Badge, Sub, cx } from './ui'
 
@@ -58,7 +58,7 @@ export function occCurveFor(seed: string, occ: number, gap: number, tier?: Code)
     cancelRate,
     milestones: tier
       ? [
-          { idx: 2, when: '28 days out', lead: '−28d', badge: `${tier} ${up ? '+1' : '−1'} BAR step`, actor: 'Auto-applied by RMS', icon: 'bar', what: `Adjusted rate by ${up ? '+4%' : '−4%'} inside ${tier} within auto-approval limits.`, why: up ? 'Pickup moved 3 pts ahead of the target curve.' : 'Midweek pickup slipped behind the target curve.', impact: up ? 'Held occupancy pace steady while improving ARR.' : 'Stabilised conversion for 10 days before the latest market shift.' },
+          { idx: 2, when: '28 days out', lead: '−28d', badge: up ? 'Push rate' : 'Push volume', actor: 'Auto-applied by RMS', icon: 'bar', what: `Adjusted rate by ${up ? '+4%' : '−4%'} inside ${strategyLabel(tier)} within auto-approval limits.`, why: up ? 'Pickup moved 3 pts ahead of the target curve.' : 'Midweek pickup slipped behind the target curve.', impact: up ? 'Held occupancy pace steady while improving ARR.' : 'Stabilised conversion for 10 days before the latest market shift.' },
           { idx: 5, when: '7 days out', lead: '−7d', badge: up ? 'Discount class closed' : 'Flex promo opened', actor: 'Auto-applied by RMS', icon: 'tier', what: up ? 'Closed lowest advance-purchase discount bucket as pace stayed firm.' : 'Opened flexible member rate to support late lead-in pickup.', why: 'Latest signal moved pickup outside the normal band.', impact: `Occupancy is now ${todayActual}% vs ${todayTarget}% target (${todayActual >= todayTarget ? '+' : '−'}${Math.abs(todayActual - todayTarget)} pts).` },
         ]
       : [],

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, Pencil, Search, X } from 'lucide-react'
 import { countries, cityOf, tierOf, type EstateHotel } from '../flow'
-import type { WsFilter } from '../data'
+import { strategyLabel, type WsFilter } from '../data'
 import { segmentOf } from '../insights'
 import { Button, Pill, cx } from '../components/ui'
 
@@ -153,7 +153,7 @@ function HotelDrawer({ pool, sel, onChange, preset, onClose }: { pool: EstateHot
           )}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs text-gray-500">Performance</span>{['Behind plan', 'On plan', 'Ahead of plan'].map((s) => <Pill key={s} on={stats.includes(s)} onClick={() => toggleIn(stats, s, setStats)}>{s}</Pill>)}</div>
-            <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs text-gray-500">Strategy</span>{['RV', 'VR', 'V'].map((s) => <Pill key={s} on={tiers.includes(s)} onClick={() => toggleIn(tiers, s, setTiers)}>{s}</Pill>)}</div>
+            <div className="flex flex-wrap items-center gap-1.5"><span className="text-xs text-gray-500">Strategy</span>{(['RV', 'VR', 'V'] as const).map((s) => <Pill key={s} on={tiers.includes(s)} onClick={() => toggleIn(tiers, s, setTiers)}>{strategyLabel(s)}</Pill>)}</div>
           </div>
         </div>
 

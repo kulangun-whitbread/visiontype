@@ -344,15 +344,16 @@ export const codeOrder: Code[] = ['XV', 'V', 'VR', 'RV', 'R', 'XR', 'OFF']
 export const tierForRisk = (risk: number): Code => codeOrder[Math.max(0, Math.min(5, risk - 1))]
 export const codeInfo: Record<Code, { tier: string; label: string; desc: string; when: string }> = {
   XV: { tier: 'XV', label: 'Extreme Volume', desc: 'The most aggressive volume-focused strategy, using the lowest pricing anchors to encourage bookings.', when: 'When demand is particularly weak and the priority is to stimulate bookings and improve occupancy, even at a lower ARR.' },
-  V: { tier: 'V', label: 'Volume', desc: 'A volume-focused strategy designed to encourage bookings through competitive pricing.', when: 'When demand is relatively soft and increasing occupancy remains the priority, but less aggressive pricing is required than XV.' },
+  V: { tier: 'V', label: 'Volume', desc: 'A volume-focused strategy designed to encourage bookings through competitive pricing.', when: 'When demand is relatively soft and increasing occupancy remains the priority, but less aggressive pricing is required than Extreme Volume.' },
   VR: { tier: 'VR', label: 'Volume-leaning', desc: 'A balanced strategy that favours volume while allowing greater opportunity to achieve higher rates.', when: 'When demand is improving but occupancy remains the primary consideration, with some opportunity to increase ARR without significantly compromising volume.' },
   RV: { tier: 'RV', label: 'Rate-leaning', desc: 'A balanced strategy that favours rate growth while maintaining some focus on occupancy.', when: 'When demand is relatively strong and there is an opportunity to increase ARR, while still maintaining competitive pricing to secure bookings.' },
   R: { tier: 'R', label: 'Rate', desc: 'A rate-focused strategy that prioritises achieving higher room rates over maximising occupancy.', when: 'When demand is strong and the hotel is expected to achieve high occupancy without needing to stimulate additional bookings through lower prices.' },
   XR: { tier: 'XR', label: 'Extreme Rate', desc: 'The most aggressive rate-focused strategy, using the highest pricing anchors to maximise revenue opportunities.', when: 'When demand is exceptionally strong, occupancy is expected to be very high, and there is an opportunity to maximise ARR through higher prices.' },
   OFF: { tier: 'Off model', label: 'Manual Override', desc: 'Allows users to manually enter Volume, Rate and Cap anchor values rather than using model-calculated values.', when: 'When the calculated strategies do not adequately reflect specific trading conditions, exceptional demand or commercial requirements.' },
 }
-/** Short name used in sentences, e.g. "V · Volume". */
-export const codeName = (c: Code) => `${codeInfo[c].tier} · ${codeInfo[c].label}`
+/** Plain-language name. The short codes stay in the data and never appear on screen. */
+export const strategyLabel = (c: Code) => (c === 'OFF' ? 'Off model' : codeInfo[c].label)
+export const codeName = (c: Code) => strategyLabel(c)
 export const codeTone: Record<Code, string> = {
   XV: 'bg-sky-100 text-sky-800 border-sky-300',
   V: 'bg-sky-50 text-sky-700 border-sky-200',
@@ -381,10 +382,8 @@ export interface Signal {
 
 export const signals: Signal[] = [
   { id: 'cardiff', hotel: 4, sev: 'Urgent', scope: 'Event · Wales', t: 'Demand spike: concert at Principality Stadium, Cardiff, Sat 19 Dec', m: 'Detected 09:41 · searches 2.3× normal · 4 hotels have no event-aware rates', btn: 'Respond to spike', action: 'spike' },
-  { id: 'manchester', hotel: 2, sev: 'High', scope: 'Competitor · North', t: 'Competitor closing in Manchester: demand spike expected 12–14 Dec', m: '186 rooms leave the market · Manchester Piccadilly is 4% under comp set', btn: 'Raise midweek rates', action: 'hotel' },
   { id: 'edinburgh-ny', hotel: 1, sev: 'High', scope: 'Demand · Scotland', t: 'Edinburgh New Year selling 22% faster than last year with no strategy', m: 'Sell-out likely by 20 Dec at current rates · Princes St and 2 nearby hotels', btn: 'Set New Year strategy', action: 'builder' },
   { id: 'nec', hotel: 3, sev: 'High', scope: 'Forecast · Midlands', t: 'Birmingham NEC: exhibitor block bookings missing from the forecast', m: 'Demand may be understated by about 10% · group blocks not yet loaded into the demand model', btn: 'Confirm exhibitor demand', action: 'hotel' },
-  { id: 'brighton', hotel: 5, sev: 'Medium', scope: 'Weather · South', t: 'Storm forecast for Brighton this weekend: occupancy down about 9 pts', m: 'Cancellations and late bookings expected · rates 3% above comp set', btn: 'Adjust weekend rates', action: 'hotel' },
   { id: 'rail', hotel: 0, sev: 'Medium', scope: 'Disruption · London', t: 'Rail strike in London, 22–23 Dec: arrivals forecast down 14%', m: 'Mainline services into Waterloo and Euston affected · late cancellations likely', btn: 'Hold Christmas rates', action: 'hotel', selN: 3 },
   { id: 'edinburgh-cx', hotel: 1, sev: 'Low', scope: 'Cancellations · Scotland', t: 'Edinburgh cancellations at 18% for 26–28 Dec, double the norm', m: 'Overbooking headroom is unused · Princes St could safely hold more rooms on these nights', btn: 'Review overbooking limit', action: 'params', rule: 'Rule: cancellations above 2× norm' },
 ]

@@ -9,11 +9,11 @@ export interface DataStatusObject { sources: DataSource[] }
 export const scenarios: Record<'healthy' | 'delayed', DataStatusObject> = {
   healthy: {
     sources: [
-      { name: 'Bookings (PMS)', status: 'healthy', updated: '12 min ago', mins: 12 },
-      { name: 'Competitor rates', status: 'healthy', updated: '12 min ago', mins: 12 },
+      { name: 'Bookings (PMS)', status: 'healthy', updated: '2 min ago', mins: 2 },
+      { name: 'Competitor rates', status: 'healthy', updated: '2 min ago', mins: 2 },
       { name: 'Search demand', status: 'healthy', updated: '14 min ago', mins: 14 },
       { name: 'Events calendar', status: 'healthy', updated: '1 h ago', mins: 60 },
-      { name: 'Demand forecast', status: 'healthy', updated: '12 min ago', mins: 12 },
+      { name: 'Demand forecast', status: 'healthy', updated: '2 min ago', mins: 2 },
     ],
   },
   delayed: {

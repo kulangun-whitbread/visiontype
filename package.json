@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "format": "oxfmt",
-    "test": "node --experimental-strip-types --test src/tradingCalendar.test.ts"
+    "test": "node --experimental-strip-types --test src/tradingCalendar.test.ts src/progress/header.test.ts"
   },
   "dependencies": {
     "lucide-react": "^1.80.0",

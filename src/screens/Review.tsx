@@ -1,14 +1,13 @@
 import { useState } from 'react'
-import { ArrowRight, Check, ChevronDown, Search, X, CircleCheck, Download, Radio, ThumbsDown, ThumbsUp, TriangleAlert, Undo2 } from 'lucide-react'
+import { ArrowRight, Check, ChevronDown, Search, X, Radio, ThumbsDown, ThumbsUp, TriangleAlert } from 'lucide-react'
 import { codeOrder, plainEvent, strategyLabel, type AppState, type SetState } from '../data'
-import { awaitingText, ABERDEEN, approvalNeed, clFor, effStatus, estateHotels, hash, inPortfolio, intentShort, openHours, pmFor, who, WEMBLEY, type Clock, type LogicChange, type Thresholds } from '../flow'
+import { awaitingText, ABERDEEN, approvalNeed, clFor, effStatus, estateHotels, hash, inPortfolio, intentShort, pmFor, who, WEMBLEY, type Clock, type LogicChange, type Thresholds } from '../flow'
+import ProgressHeader from '../progress/ProgressHeader'
 import { Badge, Button, Card, Pill, Sub, cx } from '../components/ui'
 import { Columns } from '../components/charts'
 import StatusMenu from '../components/StatusMenu'
 import PeriodPicker from '../components/PeriodPicker'
 import { periodMatchesLabel } from '../period'
-import { StrategyTag } from './Estate'
-
 type P = { st: AppState; set: SetState }
 
 export default function Review({ st, set }: P) {
@@ -153,30 +152,18 @@ function Detail({ c, st, set }: P & { c: LogicChange }) {
       {toast && <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] font-medium text-emerald-800"><Check className="size-4" />{toast}</div>}
       <Card className="divide-y divide-gray-200">
         <section className="p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-[13px] text-gray-500">
-                <Badge variant={statusTone(c)} dot>{statusLabel(c, st.persona)}</Badge>
-                {!!c.version && c.version > 1 && <Badge variant="info">Version {c.version}</Badge>}
-                <span className="font-medium text-gray-800">{c.hotel}, {c.region}</span>
-                <span className="text-gray-300">·</span>
-                <span>{c.dates}</span>
-              </div>
-              <h2 className="mt-3 text-[22px] leading-snug font-semibold tracking-tight text-gray-900">{plainEvent(c.event)}</h2>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-900"><StrategyTag code={c.from} /><span className="text-gray-400">→</span><StrategyTag code={c.to} /><b className="ml-2 font-semibold tabular">{c.delta > 0 ? '+' : c.delta < 0 ? '−' : ''}{Math.abs(c.delta)}%</b></div>
-            </div>
-            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-              {canWithdraw && <Button variant="outline" size="sm" icon={<Undo2 />} onClick={withdraw}>Cancel request</Button>}
-              <TrackControl c={c} st={st} set={set} notify={notify} inline />
-              <Button variant="ghost" size="sm" icon={<Download />} onClick={download}>Audit trail</Button>
-            </div>
-          </div>
-          {(c.status === 'returned' || c.status === 'rejected') && <div className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-[13px] text-gray-700">{c.returnReason || 'Rejected'}. The creator has been notified.</div>}
-          {c.status === 'live' && <div className="mt-4 flex items-center gap-2 text-[13px] text-emerald-800"><CircleCheck className="size-4" />Confirmed live in RMS and Opera · {c.liveAt}</div>}
-        </section>
-
-        <section className="px-6 py-5">
-          <LiveTrack c={c} hrs={openHours(c, st.clock)} />
+          <ProgressHeader
+            change={c}
+            thresholds={st.thresholds}
+            persona={st.persona}
+            tracked={st.tracked[c.id] != null}
+            onTracked={(on) => {
+              if (on) set({ tracked: { ...st.tracked, [c.id]: st.tracked[c.id] ?? 14 } })
+              else { const next = { ...st.tracked }; delete next[c.id]; set({ tracked: next }) }
+            }}
+            onExport={download}
+            onWithdraw={canWithdraw ? withdraw : undefined}
+          />
         </section>
 
         {c.intent && (
@@ -270,9 +257,7 @@ function RightDecision({ id, st, set }: P & { id: string }) {
   )
 }
 
-const STORY_TODAY = Date.UTC(2026, 11, 14)
 const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-const WDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 function parseStay(label: string): { start: number; end: number } | null {
   const found = [...label.matchAll(/(\d{1,2})(?:\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?/g)]
@@ -285,61 +270,6 @@ function parseStay(label: string): { start: number; end: number } | null {
   const start = Date.UTC(2026, sm, Number(found[0][1]))
   const end = Date.UTC(em < sm ? 2027 : 2026, em, Number(found[found.length - 1][1]))
   return end >= start ? { start, end } : null
-}
-
-function parseRequested(text: string): number | null {
-  const m = text.match(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/)
-  return m ? Date.UTC(2026, MONS.indexOf(m[2]), Number(m[1])) : null
-}
-
-function fmtUtc(t: number) {
-  const d = new Date(t)
-  return `${WDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONS[d.getUTCMonth()]}`
-}
-
-/** Requested, today, and the live window on one track. Today is the story clock, Monday 14 Dec 2026. */
-function LiveTrack({ c, hrs }: { c: LogicChange; hrs: number }) {
-  const stay = parseStay(c.dates)
-  const requested = parseRequested(c.requested) ?? STORY_TODAY
-  const from = Math.min(requested, STORY_TODAY, stay?.start ?? STORY_TODAY)
-  const to = Math.max(STORY_TODAY, stay?.end ?? STORY_TODAY, requested)
-  const span = Math.max(to - from, 864e5)
-  const pct = (t: number) => Math.min(100, Math.max(0, ((t - from) / span) * 100))
-  const days: number[] = []
-  if ((to - from) / 864e5 <= 8) for (let t = from; t <= to; t += 864e5) days.push(t)
-  const live = c.status === 'live'
-  const wait = hrs < 48 ? `${hrs} hour${hrs === 1 ? '' : 's'}` : `${Math.round(hrs / 24)} day${Math.round(hrs / 24) === 1 ? '' : 's'}`
-  const line = live
-    ? `Live since ${c.liveAt}.`
-    : c.status === 'processing'
-      ? `Being processed.${stay ? ` Due in the live window from ${fmtUtc(stay.start)}.` : ''}`
-      : c.status === 'returned' || c.status === 'rejected'
-        ? (c.returnReason || 'Returned.')
-        : `Waiting ${wait}.${stay ? ` Must be live by ${fmtUtc(stay.start)}.` : ''}`
-  const sameDay = Math.abs(requested - STORY_TODAY) < 864e5
-  return (
-    <div>
-      <p className="text-[13px] text-gray-700">{line}</p>
-      <div className="relative mt-4 h-2 rounded-full bg-gray-200">
-        {stay && <span className="absolute inset-y-0 rounded-full bg-brand-200" style={{ left: `${pct(stay.start)}%`, width: `${Math.max(pct(stay.end) - pct(stay.start), 6)}%` }} />}
-        {!live && pct(STORY_TODAY) > 0 && <span className="absolute inset-y-0 left-0 rounded-full bg-amber-400" style={{ width: `${pct(STORY_TODAY)}%` }} />}
-        <span className="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-900" style={{ left: `${pct(STORY_TODAY)}%` }} />
-      </div>
-      <div className="relative mt-2 h-4 text-[11px] text-gray-500">
-        {!sameDay && <span className="absolute left-0">Requested</span>}
-        <span className={cx('absolute font-medium text-gray-900', pct(STORY_TODAY) > 12 && '-translate-x-1/2')} style={{ left: pct(STORY_TODAY) > 12 ? `${pct(STORY_TODAY)}%` : 0 }}>{sameDay ? 'Requested · today' : 'Today'}</span>
-        {stay && <span className="absolute right-0">Live window</span>}
-      </div>
-      {days.length > 1 && (
-        <div className="mt-1 flex justify-between text-[11px] text-gray-400 tabular">
-          {days.map((t) => {
-            const d = new Date(t)
-            return <span key={t} className={t === STORY_TODAY ? 'font-medium text-gray-900' : undefined}>{WDAYS[d.getUTCDay()]} {d.getUTCDate()}</span>
-          })}
-        </div>
-      )}
-    </div>
-  )
 }
 
 type HistStep = { when: string; state: 'done' | 'now' | 'todo'; title: string; detail?: string }

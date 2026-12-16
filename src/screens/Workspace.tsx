@@ -936,7 +936,11 @@ const nightsBetween = (from: string, to: string, days: Set<number>) => {
   for (let d = new Date(from + 'T00:00:00Z'); d <= new Date(to + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + 1)) if (days.has((d.getUTCDay() + 6) % 7)) n++
   return n
 }
-const fmtDate = (iso: string) => new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+const fmtDate = (iso: string) => {
+  const d = new Date(iso + 'T00:00:00Z')
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return d.getUTCFullYear() === 2026 ? day : `${day} ${d.getUTCFullYear()}`
+}
 
 /** Changes for many hotels are raised one per region, so each approver gets a manageable item rather than hundreds. */
 const BATCH = 12

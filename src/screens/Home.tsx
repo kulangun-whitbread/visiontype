@@ -348,9 +348,9 @@ function namesFor(pool: { name: string }[], group: DummyGroup) {
   return { display, build }
 }
 
-const segCols = 'grid grid-cols-[max-content_repeat(4,minmax(max-content,1fr))_1.25rem] items-center gap-x-6'
+const segCols = 'grid w-full grid-cols-[max-content_max-content_max-content_max-content_max-content_max-content_1.25rem] items-center justify-between gap-x-6'
 const patternCols = 'grid grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_15.5rem] items-center gap-x-4'
-type PerfKey = 'segment' | 'revenue' | 'occ' | 'flex' | 'pace'
+type PerfKey = 'segment' | 'revenue' | 'occ' | 'flex' | 'pace' | 'health'
 type Direction = 'up' | 'flat' | 'down'
 
 /** Green when the figure is up, black when it is flat or on track, red when it is down. */
@@ -389,6 +389,44 @@ function moneyGap(thousands: number) {
   return `${sign}£${abs.toFixed(1)}k`
 }
 
+/** Hotels, then site nights, priced under or over the recommended forecast. The rest sit on it. */
+function pricingHealth(segment: string, period: string) {
+  const h = Math.abs(hash(`${segment}|ph|${period || 'd10'}`))
+  const share = (salt: number) => ({ under: 6 + ((h + salt) % 11), over: 2 + (Math.floor((h + salt) / 13) % 10) })
+  return { hotels: share(0), nights: share(5) }
+}
+
+function healthTone(n: number, kind: 'under' | 'over') {
+  if (n <= 5) return 'text-gray-500'
+  if (n >= 10 || (kind === 'under' && n >= 9)) return 'text-red-600'
+  return 'text-amber-800'
+}
+
+function HealthLine({ under, over, caption }: { under: number; over: number; caption: string }) {
+  return (
+    <span className="flex items-center gap-2.5" aria-label={`${caption}: ${under}% underpriced, ${over}% overpriced`}>
+      <span className="relative h-2 w-24 shrink-0 overflow-hidden rounded-full bg-gray-300" aria-hidden>
+        <span className="absolute inset-y-0 left-0 bg-rose-500" style={{ width: `${under}%` }} />
+        <span className="absolute inset-y-0 right-0 bg-amber-800" style={{ width: `${over}%` }} />
+      </span>
+      <span className="whitespace-nowrap text-[12px] leading-4 tabular">
+        <span className={healthTone(under, 'under')}>{under}% under</span>
+        <span className="text-gray-400"> · </span>
+        <span className={healthTone(over, 'over')}>{over}% over</span>
+      </span>
+    </span>
+  )
+}
+
+function PricingHealth({ hotels, nights }: { hotels: { under: number; over: number }; nights: { under: number; over: number } }) {
+  return (
+    <span className="flex flex-col gap-1 justify-self-start">
+      <HealthLine caption="Hotels" under={hotels.under} over={hotels.over} />
+      <HealthLine caption="Site nights" under={nights.under} over={nights.over} />
+    </span>
+  )
+}
+
 function windowOf(row: SegmentRow, period: string, nights: number) {
   const s = (span: number) => swing(row.segment, period || 'd10', span)
   const revPct = Math.round((row.t.gap + s(2.4)) * 10) / 10
@@ -398,7 +436,7 @@ function windowOf(row: SegmentRow, period: string, nights: number) {
   const otb = Math.round(Math.min(99, Math.max(40, row.t.fcst + s(4))))
   const flex = Math.round((row.t.flexYoY + s(1.4)) * 10) / 10
   const pace = Math.round((row.t.paceYoY + s(1.4)) * 10) / 10
-  return { revPct, revK, otb, occGap, flex, pace }
+  return { revPct, revK, otb, occGap, flex, pace, health: pricingHealth(row.segment, period) }
 }
 
 /** About 45% behind, 5% flat and 50% ahead, without turning the strongest and weakest results around. */
@@ -426,13 +464,13 @@ function signedDir(n: number): Direction {
   return n > 0 ? 'up' : n < 0 ? 'down' : 'flat'
 }
 
-function PerfSort({ k, label, hint, sort, onSort, className }: { k: PerfKey; label: string; hint?: string; sort: { k: PerfKey; dir: 1 | -1 }; onSort: (k: PerfKey) => void; className?: string }) {
+function PerfSort({ k, label, hint, sort, onSort, className, icon }: { k: PerfKey; label: string; hint?: string; sort: { k: PerfKey; dir: 1 | -1 }; onSort: (k: PerfKey) => void; className?: string; icon?: boolean }) {
   const active = sort.k === k
   const Icon = !active ? ArrowUpDown : sort.dir === 1 ? ArrowUp : ArrowDown
   return (
     <button type="button" title={hint} onClick={() => onSort(k)} className={cx('group eyebrow inline-flex items-center whitespace-nowrap hover:text-gray-900', className, active && '!text-gray-900')}>
       <span>{label}</span>
-      <Icon className={cx('size-3 flex-none', active ? 'ml-1 opacity-100' : 'ml-0 w-0 opacity-0 group-hover:ml-1 group-hover:w-3 group-hover:opacity-100')} aria-hidden />
+      {icon && <Icon className="ml-1 size-3 flex-none" aria-hidden />}
     </button>
   )
 }
@@ -450,7 +488,7 @@ function PerformanceSection({ st, set }: P) {
     .map((row) => ({ row, m: windowOf(row, period, nights) }))
   balanceMix(shownSeg)
   shownSeg.sort((a, b) => {
-      const pick = (item: { row: SegmentRow; m: ReturnType<typeof windowOf> }) => (sort.k === 'segment' ? item.row.segment : sort.k === 'revenue' ? item.m.revPct : sort.k === 'occ' ? item.m.occGap : sort.k === 'flex' ? item.m.flex : item.m.pace)
+      const pick = (item: { row: SegmentRow; m: ReturnType<typeof windowOf> }) => (sort.k === 'segment' ? item.row.segment : sort.k === 'revenue' ? item.m.revPct : sort.k === 'occ' ? item.m.occGap : sort.k === 'flex' ? item.m.flex : sort.k === 'health' ? item.m.health.hotels.under + item.m.health.hotels.over : item.m.pace)
       const x = pick(a), y = pick(b)
       return (x < y ? -1 : x > y ? 1 : a.row.segment.localeCompare(b.row.segment)) * sort.dir
     })
@@ -460,13 +498,11 @@ function PerformanceSection({ st, set }: P) {
 
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-[19px] font-semibold tracking-tight text-gray-900">Performance</h2>
-        <div className="ml-auto flex flex-wrap items-center justify-end gap-3">
-          <div className="flex items-center gap-2">
-            <span className="eyebrow">Planning period</span>
-            <div className="w-64"><PeriodPicker value={period} onChange={setPeriod} /></div>
-          </div>
+        <div className="ml-auto flex items-center gap-3">
+          <span className="eyebrow whitespace-nowrap">Planning period</span>
+          <div className="w-64"><PeriodPicker value={period} onChange={setPeriod} /></div>
           <button onClick={explore} className="flex h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-brand-700 hover:bg-brand-50">View all in Workspace <ArrowRight className="size-4" /></button>
         </div>
       </div>
@@ -475,10 +511,11 @@ function PerformanceSection({ st, set }: P) {
           <div className={segCols}>
             <div className="col-span-full grid grid-cols-subgrid items-center border-b border-gray-200 pb-2">
               <PerfSort k="segment" label="Location type" sort={sort} onSort={onSort} />
-              <PerfSort k="revenue" label="Revenue vs Forecast" sort={sort} onSort={onSort} className="justify-self-end" />
-              <PerfSort k="occ" label="Occupancy OTB vs required" hint="On the books" sort={sort} onSort={onSort} className="justify-self-end" />
-              <PerfSort k="flex" label="Flex Rate vs LY" sort={sort} onSort={onSort} className="justify-self-end" />
-              <PerfSort k="pace" label="Net Pace vs LY" sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="health" label="Pricing health" icon sort={sort} onSort={onSort} />
+              <PerfSort k="revenue" label="Revenue vs Forecast" icon sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="occ" label="Occupancy OTB vs required" hint="On the books" icon sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="flex" label="Flex Rate vs LY" icon sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="pace" label="Net Pace vs LY" icon sort={sort} onSort={onSort} className="justify-self-end" />
               <span />
             </div>
             {shownSeg.length === 0 && <div className="py-8 text-center text-sm text-gray-500">No location types in this portfolio.</div>}
@@ -503,6 +540,7 @@ function PerformanceSection({ st, set }: P) {
                       <span className="block truncate font-medium text-gray-900">{segment}</span>
                       <span className="block truncate text-[11px] text-gray-500">{hotels.length} {hotels.length === 1 ? 'hotel' : 'hotels'}</span>
                     </span>
+                    <PricingHealth hotels={m.health.hotels} nights={m.health.nights} />
                     <LineFigure primary={moneyGap(m.revK)} secondary={fmtPct(m.revPct)} direction={signedDir(m.revPct)} label={m.revPct > 0 ? 'Ahead' : m.revPct < 0 ? 'Behind' : 'On track'} />
                     <LineFigure primary={`${m.otb}%`} secondary={fmtPts(m.occGap)} direction={signedDir(m.occGap)} label={m.occGap > 0 ? 'Ahead' : m.occGap < 0 ? 'Behind' : 'On track'} />
                     <LineFigure primary={fmtPct(m.flex)} direction={signedDir(m.flex)} label={m.flex > 0 ? 'Up' : m.flex < 0 ? 'Down' : 'Flat'} />

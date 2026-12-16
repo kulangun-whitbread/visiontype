@@ -363,7 +363,6 @@ export function drillFor(seed: string, t: Trading): Drill {
   const occPart = abs >= 10 ? Math.round(net * share) : r1(net * share)
   const revenue = [
     { label: 'Occupancy vs forecast', note: fmtPts(t.occYoY), money: occPart },
-    { label: 'Rate vs forecast', note: fmtPct(t.flexYoY), money: abs >= 10 ? net - occPart : r1(net - occPart) },
   ]
   return { anchors, bands, discounts, channels: chans, dow, revenue }
 }

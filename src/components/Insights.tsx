@@ -133,7 +133,7 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
         <RevenueChart seed={seed} t={t} />
         <div className="mt-8 border-t border-gray-100 pt-6">
         <div className="text-[15px] font-semibold leading-5 text-gray-900">Revenue vs forecast</div>
-        <div className="mt-1.5 text-xs text-gray-500">{avg}How much of the gap comes from occupancy, and how much from rate.</div>
+        <div className="mt-1.5 text-xs text-gray-500">{avg}Occupancy against the forecast, and the net revenue gap.</div>
         <div className="mt-4">
           <Head cols={['Driver', 'Position', 'Revenue']} />
           {d.revenue.map((row) => (
@@ -145,7 +145,7 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
           ))}
           <div className={rowCls} style={rowStyle(3)}>
             <span className="font-medium text-gray-900">Net vs forecast</span>
-            <span className="text-right"><Badge variant={occTone[t.revState]}>{t.revState}</Badge></span>
+            <span className={cx('text-right font-semibold', tone(t.revPct))}>{fmtPct(t.revPct)}</span>
             <span className={cx('text-right font-semibold', tone(t.revK))}>{fmtRev(t.revK)}</span>
           </div>
         </div>
@@ -159,7 +159,7 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
                   <span className="font-medium text-gray-900">{segment}</span>
                   <span className="text-right text-gray-600">{hs.length}</span>
                   <span className={cx('text-right font-semibold', tone(tr.revK))}>{fmtRev(tr.revK)}</span>
-                  <span className="text-right"><Badge variant={occTone[tr.revState]}>{tr.revState}</Badge></span>
+                  <span className={cx('text-right font-semibold', tone(tr.revPct))}>{fmtPct(tr.revPct)}</span>
                 </div>
               ))}
             </div>
@@ -291,7 +291,6 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
           </tbody>
         </table>
       </div>
-      {occExtra}
     </div>
   )
 }

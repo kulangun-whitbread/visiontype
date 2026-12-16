@@ -95,7 +95,7 @@ function StatusOutcome({ st, set }: P) {
             />
             <div className="w-full">
               <div className="eyebrow mb-1.5">Planning period</div>
-              <PeriodPicker value={period} onChange={setPeriod} />
+              <PeriodPicker minDate={null} value={period} onChange={setPeriod} />
             </div>
           </div>
         </div>

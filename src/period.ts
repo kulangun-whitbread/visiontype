@@ -1,10 +1,9 @@
 import { hash } from './flow'
 import { MONTHS, daySpan, fmtDay, seasonById, seasonGroups, seasonItems, seasonsConsecutive } from './seasons'
+import { TRADING_YEARS, weeksForYears, yearWindow, type TradingWeek } from './tradingCalendar'
 
 /** The prototype's "today", matching the story clock of Monday 14 Dec 2026. */
 export const TODAY = '2026-12-14'
-const TODAY_YEAR = 2026
-const TODAY_MONTH = 11
 export const PERIOD_YEARS = [2026, 2027, 2028]
 const NEXT28_END = '2027-01-10'
 
@@ -31,16 +30,7 @@ export type PeriodSelection =
   | { kind: 'weeks'; ids: string[] }
   | { kind: 'named'; label: string }
 
-export type FinWeek = {
-  id: string
-  fw: number
-  fy: string
-  month: string
-  start: string
-  end: string
-  range: string
-  badge?: 'This week' | 'Next week'
-}
+export type FinWeek = TradingWeek
 
 export function parsePeriod(raw: string): PeriodSelection {
   const value = raw.trim()
@@ -65,24 +55,6 @@ export function parsePeriod(raw: string): PeriodSelection {
     return ids.length ? { kind: 'weeks', ids } : { kind: 'none' }
   }
   return { kind: 'named', label: value }
-}
-
-/** A month or quarter has started before today, so it cannot be chosen. */
-export function startsInPast(start: string) {
-  return start < TODAY
-}
-
-export function monthStartsInPast(year: number, month: number) {
-  return startsInPast(monthBounds(year, month).start)
-}
-
-export function quarterStartsInPast(year: number, quarter: number) {
-  return startsInPast(quarterBounds(year, quarter).start)
-}
-
-/** Whole year is unavailable for the year we are already in. */
-export function wholeYearDisabled(year: number) {
-  return year <= TODAY_YEAR
 }
 
 export function encodeSeasons(ids: string[]) {
@@ -110,71 +82,19 @@ export function quarterBounds(year: number, quarter: number) {
   return { start: monthBounds(year, startMonth).start, end: monthBounds(year, startMonth + 2).end }
 }
 
-export function isMonthPast(year: number, month: number) {
-  return year * 12 + month < TODAY_YEAR * 12 + TODAY_MONTH
-}
+export const tradingWeeks = weeksForYears(TRADING_YEARS, TODAY)
+const weekById = new Map(tradingWeeks.map((w) => [w.id, w]))
 
-export function isQuarterPast(year: number, quarter: number) {
-  const endMonth = quarter * 3 - 1
-  return year * 12 + endMonth < TODAY_YEAR * 12 + TODAY_MONTH
-}
-
-export function isYearPast(year: number) {
-  return year < TODAY_YEAR
-}
-
-function fyOf(start: string) {
-  let cursor = '2026-03-02'
-  let year = 2026
-  while (addDays(cursor, 364) <= start) {
-    cursor = addDays(cursor, 364)
-    year += 1
-  }
-  return { start: cursor, year, label: `${year}/${String(year + 1).slice(2)}` }
-}
-
-function buildWeeks(): FinWeek[] {
-  const out: FinWeek[] = []
-  let cursor = TODAY
-  const [y, m, d] = TODAY.split('-').map(Number)
-  const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
-  cursor = addDays(TODAY, weekday === 0 ? -6 : 1 - weekday)
-  const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-  const last = '2028-12-31'
-  while (cursor <= last) {
-    const start = cursor
-    const end = addDays(start, 6)
-    const fy = fyOf(start)
-    const fw = Math.round((Date.parse(`${start}T00:00:00Z`) - Date.parse(`${fy.start}T00:00:00Z`)) / 86400000 / 7) + 1
-    const [, mm, dd] = start.split('-').map(Number)
-    const [, em, ed] = end.split('-').map(Number)
-    out.push({
-      id: `${fy.year}-${fw}`,
-      fw,
-      fy: fy.label,
-      month: `${FULL_MONTHS[mm - 1]} ${start.slice(0, 4)}`,
-      start,
-      end,
-      range: `${dd} ${MONTHS[mm - 1]} – ${ed} ${MONTHS[em - 1]}`,
-    })
-    cursor = addDays(end, 1)
-  }
-  const current = out.findIndex((w) => w.start <= TODAY && TODAY <= w.end)
-  if (current >= 0) out[current].badge = 'This week'
-  if (current >= 0 && out[current + 1]) out[current + 1].badge = 'Next week'
-  return out
-}
-
-export const financialWeeks = buildWeeks()
-const weekById = new Map(financialWeeks.map((w) => [w.id, w]))
+/** Last day a default planning period may reach: the end of the financial year after the current one. */
+export const PERIOD_MAX = yearWindow(TODAY).max
 
 export function encodeWeeks(ids: string[]) {
-  const ordered = financialWeeks.map((w) => w.id).filter((id) => ids.includes(id))
+  const ordered = tradingWeeks.map((w) => w.id).filter((id) => ids.includes(id))
   return ordered.length ? `weeks:${ordered.join(',')}` : ''
 }
 
 function weeksConsecutive(ids: string[]) {
-  const items = financialWeeks.filter((w) => ids.includes(w.id))
+  const items = tradingWeeks.filter((w) => ids.includes(w.id))
   for (let i = 1; i < items.length; i++) if (items[i].start !== addDays(items[i - 1].start, 7)) return false
   return items.length > 0
 }
@@ -231,12 +151,23 @@ function seasonName(ids: string[]) {
 }
 
 function weekName(ids: string[]) {
-  const items = financialWeeks.filter((w) => ids.includes(w.id))
-  if (items.length === 1) return `Week ${items[0].fw}`
-  const month = items[0]?.month
-  const inMonth = financialWeeks.filter((w) => w.month === month)
-  if (month && inMonth.length === items.length && inMonth.every((w) => ids.includes(w.id))) return month
-  return `${items.length} weeks`
+  const items = ids.map((id) => weekById.get(id)).filter((w) => !!w).sort((a, b) => (a.start < b.start ? -1 : 1))
+  if (!items.length) return 'Trading Weeks'
+  const first = items[0].week
+  const last = items[items.length - 1].week
+  const base = items.length === 1 || first === last ? `Trading Week ${first}` : `Trading Weeks ${first}–${last}`
+  return weeksConsecutive(ids) ? base : `${base} (with gaps)`
+}
+
+export type PeriodValue = { start: string; end: string; label: string; gaps: boolean }
+
+/** Every tab resolves to the same selection: a span, a label, and whether the pieces skip. */
+export function periodValue(raw: string): PeriodValue | null {
+  const sel = parsePeriod(raw)
+  const span = bounds(sel)
+  if (!span) return null
+  const gaps = (sel.kind === 'seasons' && !seasonsConsecutive(sel.ids)) || (sel.kind === 'weeks' && !weeksConsecutive(sel.ids))
+  return { start: span.start, end: span.end, label: periodLabel(raw), gaps }
 }
 
 /** Short name shown in headers and on the trigger. */
@@ -247,7 +178,7 @@ export function periodLabel(raw: string) {
   if (sel.kind === 'quarter') return `Q${sel.quarter} ${sel.year}`
   if (sel.kind === 'year') return String(sel.year)
   if (sel.kind === 'next28') return 'Next 28 days'
-  if (sel.kind === 'range') return 'Date range'
+  if (sel.kind === 'range') return 'Dates'
   if (sel.kind === 'seasons') return seasonName(sel.ids)
   if (sel.kind === 'weeks') return weekName(sel.ids)
   return sel.label
@@ -260,7 +191,7 @@ export function periodTrigger(raw: string): { name: string; dates?: string } {
   const dates = periodRange(raw)
   if (sel.kind === 'next28' || sel.kind === 'range') return { name: periodLabel(raw), dates }
   if (sel.kind === 'seasons') return { name: seasonName(sel.ids), dates }
-  if (sel.kind === 'weeks') return { name: weekName(sel.ids), dates }
+  if (sel.kind === 'weeks') return { name: weekName(sel.ids) }
   return { name: periodLabel(raw) }
 }
 

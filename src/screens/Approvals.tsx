@@ -643,77 +643,108 @@ function Recommend({ c, brief, fromP, toP, includeNearby, onInclude, onNearby }:
         <button type="button" onClick={onNearby} className="cursor-pointer text-[13px] font-medium text-brand-700 hover:underline">{includeNearby ? `${cluster.length} hotels within 5 km` : c.hotel} · Review hotels</button>
       </div>
       <div className="mt-4">
-        <DialChart nights={nights} />
+        <RateRangeChart c={c} fromP={fromP} toP={toP} nights={nights} />
       </div>
     </div>
   )
 }
 
-const DIAL_TODAY = 34
-const DIAL_LIMIT = 52
+type NightMove = { label: string; steps: number; dir: 'up' | 'down' | 'hold' | 'off' }
+type RateBand = { low: number; high: number; mid: number }
 
-function dialReach(dir: 'up' | 'down' | 'hold' | 'off', steps: number) {
-  if (dir === 'down') return Math.max(8, DIAL_TODAY - steps * 8)
-  if (dir === 'up') return Math.min(92, DIAL_TODAY + steps * 10)
-  return DIAL_TODAY
+function rateBand(mid: number): RateBand {
+  return { low: Math.round(mid * 0.62), high: Math.round(mid * 1.44), mid }
 }
 
-function stepText(dir: 'up' | 'down' | 'hold' | 'off', steps: number) {
+function nightRates(c: LogicChange, fromP: number, toP: number, nights: NightMove[]) {
+  const move = dialMove(c)
+  const perStep = move.steps > 0 ? (toP - fromP) / move.steps : 0
+  const wobble = [0.96, 1, 0.9]
+  return nights.map((night, i) => {
+    const todayMid = Math.max(40, Math.round(fromP * wobble[i % wobble.length]))
+    const shift = night.dir === 'up' || night.dir === 'down' ? Math.round(perStep * night.steps) : 0
+    return { ...night, today: rateBand(todayMid), proposed: rateBand(todayMid + shift) }
+  })
+}
+
+function dialPhrase(dir: NightMove['dir'], steps: number) {
   if (dir === 'off') return 'Off sale'
   if (dir === 'hold' || steps === 0) return 'Hold'
-  return `${dir === 'down' ? '−' : '+'}${steps} ${steps === 1 ? 'step' : 'steps'}`
+  return `Dial ${dir} by ${steps} ${steps === 1 ? 'step' : 'steps'}`
 }
 
-function DialChart({ nights }: { nights: { label: string; steps: number; dir: 'up' | 'down' | 'hold' | 'off' }[] }) {
-  const ups = nights.filter((n) => n.dir === 'up').map((n) => dialReach(n.dir, n.steps))
-  const recAt = ups.length ? Math.max(...ups) : null
-  const labelAt = recAt == null ? null : recAt - DIAL_TODAY < 16 ? Math.min(86, recAt + 18) : recAt
+function axisTicks(min: number, max: number) {
+  const rough = (max - min) / 4
+  const pow = Math.pow(10, Math.floor(Math.log10(Math.max(rough, 1))))
+  const step = [1, 2, 5, 10].map((m) => m * pow).find((s) => s >= rough) ?? rough
+  const start = Math.ceil(min / step) * step
+  const ticks: number[] = []
+  for (let v = start; v < max - step * 0.2; v += step) ticks.push(Math.round(v))
+  return ticks
+}
+
+function RateRangeChart({ c, fromP, toP, nights }: { c: LogicChange; fromP: number; toP: number; nights: NightMove[] }) {
+  const rows = nightRates(c, fromP, toP, nights)
+  const values = rows.flatMap((row) => [row.today.low, row.today.high, row.proposed.low, row.proposed.high])
+  const min = Math.max(0, Math.floor((Math.min(...values) - 12) / 20) * 20)
+  const max = Math.ceil((Math.max(...values) + 12) / 20) * 20
+  const span = Math.max(1, max - min)
+  const x = (v: number) => ((v - min) / span) * 100
+  const ticks = axisTicks(min, max)
   return (
     <div>
-      <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_6.25rem] gap-3">
+      <div className="text-[15px] font-semibold text-gray-900">Rate range, today → recommendation</div>
+      <p className="mt-1 text-xs text-gray-500">Lowest to highest flex rate on sale for each night. The tick marks the mid rate.</p>
+      <div className="mt-4 flex flex-col gap-3">
+        {rows.map((row) => {
+          const same = row.today.mid === row.proposed.mid
+          return (
+            <div key={row.label} className="grid grid-cols-[6.25rem_minmax(0,1fr)_auto] items-center gap-x-4">
+              <span className="text-[13px] text-gray-700">{row.label}</span>
+              <div className="flex min-w-[10rem] flex-col justify-center gap-1.5">
+                <RangeBar band={row.today} x={x} tone="bg-gray-400" />
+                <RangeBar band={row.proposed} x={x} tone="bg-[#6f9f3a]" />
+              </div>
+              <div className="text-right text-[12px] leading-4 whitespace-nowrap">
+                <div className="font-medium text-gray-800">{dialPhrase(row.dir, row.steps)}</div>
+                <div className="mt-0.5 tabular">
+                  <span className="text-gray-500">£{row.today.low}–£{row.today.high}</span>
+                  <span className="text-gray-400"> → </span>
+                  <span className="font-semibold text-gray-900">£{row.proposed.low}–£{row.proposed.high}</span>
+                </div>
+                <div className="text-gray-500 tabular">{same ? `Mid £${row.today.mid}, unchanged` : `Mid £${row.today.mid} → £${row.proposed.mid}`}</div>
+              </div>
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-1 grid grid-cols-[6.25rem_minmax(0,1fr)_auto] gap-x-4">
         <span />
-        <div className="relative h-4 text-[11px] text-gray-500">
-          <span className="absolute -translate-x-1/2" style={{ left: `${DIAL_TODAY}%` }}>Today</span>
-          {labelAt != null && <span className="absolute -translate-x-1/2 font-medium text-gray-700" style={{ left: `${labelAt}%` }}>Recommended</span>}
+        <div className="relative h-5 min-w-[10rem] border-t border-gray-200 text-[11px] text-gray-500">
+          <span className="absolute top-1 left-0">£{min}</span>
+          {ticks.filter((tick) => tick - min > span * 0.12 && max - tick > span * 0.12).map((tick) => (
+            <span key={tick} className="absolute top-1 -translate-x-1/2" style={{ left: `${x(tick)}%` }}>£{tick}</span>
+          ))}
+          <span className="absolute top-1 right-0">£{max}</span>
         </div>
         <span />
       </div>
-      <div className="mt-1 flex flex-col gap-2.5">
-        {nights.map((night) => <NightTrack key={night.label} label={night.label} steps={night.steps} dir={night.dir} />)}
-      </div>
-      <div className="mt-1.5 grid grid-cols-[5.25rem_minmax(0,1fr)_6.25rem] gap-3 text-[11px]">
-        <span />
-        <div className="relative h-4">
-          <span className="absolute left-0 text-gray-500">← Fill rooms</span>
-          <span className="absolute -translate-x-1/2 font-medium text-amber-700" style={{ left: `${DIAL_LIMIT}%` }}>Approval limit</span>
-          <span className="absolute right-0 text-gray-500">Push rate →</span>
-        </div>
-        <span />
+      <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-gray-500">
+        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-gray-400" />Today</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[#6f9f3a]" />Recommendation</span>
+        <span className="inline-flex items-center gap-1.5"><span className="h-3 w-px bg-gray-800" />Mid rate</span>
       </div>
     </div>
   )
 }
 
-function NightTrack({ label, steps, dir }: { label: string; steps: number; dir: 'up' | 'down' | 'hold' | 'off' }) {
-  const reach = dialReach(dir, steps)
-  const left = Math.min(DIAL_TODAY, reach)
-  const width = Math.abs(reach - DIAL_TODAY)
-  const moved = dir === 'up' || dir === 'down'
-  const needs = dir === 'up' && reach > DIAL_LIMIT
+function RangeBar({ band, x, tone }: { band: RateBand; x: (v: number) => number; tone: string }) {
+  const left = x(band.low)
+  const width = Math.max(1.5, x(band.high) - left)
   return (
-    <div className="grid grid-cols-[5.25rem_minmax(0,1fr)_6.25rem] items-center gap-3">
-      <span className="text-[13px] text-gray-700">{label}</span>
-      <div className="relative h-7">
-        <div className="absolute inset-x-0 top-1/2 h-px bg-gray-200" />
-        <div className="absolute top-0 bottom-0 border-l border-dashed border-amber-400" style={{ left: `${DIAL_LIMIT}%` }} />
-        {moved && width > 0 && <div className={cx('absolute top-1/2 h-1 -translate-y-1/2 rounded-full', dir === 'down' ? 'bg-amber-500' : 'bg-emerald-600')} style={{ left: `${left}%`, width: `${width}%` }} />}
-        <span className="absolute top-1/2 size-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gray-400 bg-white" style={{ left: `${DIAL_TODAY}%` }} />
-        {moved && <span className={cx('absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-white', dir === 'down' ? 'bg-amber-500' : 'bg-emerald-600')} style={{ left: `${reach}%` }} />}
-      </div>
-      <div className="text-right">
-        <div className="text-[13px] font-semibold text-gray-900 tabular">{stepText(dir, steps)}</div>
-        {needs && <div className="text-[12px] font-medium text-amber-700">Needs approval</div>}
-      </div>
+    <div className="relative h-3">
+      <div className={cx('absolute top-1/2 h-2 -translate-y-1/2 rounded-full', tone)} style={{ left: `${left}%`, width: `${width}%` }} />
+      <span className="absolute top-0 bottom-0 w-0.5 -translate-x-1/2 bg-gray-900" style={{ left: `${x(band.mid)}%` }} />
     </div>
   )
 }

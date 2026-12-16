@@ -55,6 +55,8 @@ export interface WsFilter { period: string; q: string; stats: string[]; tiers: s
 export interface WsView { id: string; name: string; filter: Omit<WsFilter, 'view'> }
 
 export type Screen = 'home' | 'approvals' | 'logic' | 'estate' | 'workspace' | 'changes' | 'settings' | 'hotel'
+/** The comparison the headline figures score. Charts keep both lines. */
+export type Baseline = 'ly' | 'fcst'
 export type Code = 'XV' | 'V' | 'VR' | 'RV' | 'R' | 'XR' | 'OFF'
 export type Sev = 'Urgent' | 'High' | 'Medium' | 'Low'
 
@@ -103,6 +105,8 @@ export interface AppState {
   wsFrom: 'compare' | null
   /** Which headline metric and flex tab Workspace opens on, set by the user journey. */
   wsLens: 'flex' | 'pace' | 'occ' | 'rev' | 'off' | null
+  /** Last year or this year's forecast. Shared by Overview and Workspace. */
+  baseline: Baseline
   wsTab: 'anchors' | 'bands' | 'discounts' | null
   wsOption: number
   reviseOf: string | null
@@ -186,6 +190,7 @@ export const initialState: AppState = {
   wsStance: 0,
   wsFrom: null,
   wsLens: null,
+  baseline: 'ly',
   wsTab: null,
   wsOption: 2,
   reviseOf: null,

@@ -2,7 +2,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, BellRing, ChevronRight, Search, TriangleAlert, X } from 'lucide-react'
 import type { AppState, SetState } from '../data'
 import { ABERDEEN, hash, effStatus, estateHotels, impactedHotels, inPortfolio, intentShort, isMine, openHours, portfolioOf, sortChanges, WEMBLEY, type LogicChange } from '../flow'
-import { Badge, Card, cx } from '../components/ui'
+import { Badge, BaselineControl, Card, cx } from '../components/ui'
 import PeriodPicker from '../components/PeriodPicker'
 import { StackedBar } from '../components/charts'
 import { fmtPct, fmtPts, segmentRows, type Segment, type SegmentRow } from '../insights'
@@ -109,11 +109,18 @@ function Overview({ st, set }: P) {
   const flex = +(-1.4 * (gapPct >= 0 ? -0.7 : 1) * Math.min(Math.max(f, 0.85), 1.15)).toFixed(1)
   const pace = +(-0.8 * (gapPct >= 0 ? -0.5 : 1) * Math.min(Math.max(f, 0.85), 1.15)).toFixed(1)
   const index = +(100 + gapPct * 0.46).toFixed(1)
+  const fcst = st.baseline === 'fcst'
+  const revShowPct = fcst ? revPct : +(-revPct * 0.4 + 1.3).toFixed(1)
+  const revShowM = fcst ? revM : +((Math.abs(revShowPct) / 3.2) * 2.46 * (k === 'whole' ? 1 : Math.max(f, 0.55))).toFixed(2)
+  const occShow = fcst ? occPts : +(occPts + 2.1).toFixed(1)
+  const flexShow = fcst ? +(-flex * 0.55 + 0.8).toFixed(1) : flex
+  const paceShow = fcst ? +(pace * -0.8 - 0.5).toFixed(1) : pace
+  const vs = fcst ? 'vs forecast' : 'vs last year'
   const kpis: { l: string; v: string; delta?: string; rest?: string; good?: boolean }[] = [
-    { l: 'Revenue vs Forecast', v: `${revPct >= 0 ? '+' : '−'}£${Math.abs(revM).toFixed(2)}m`, delta: fmtPct(revPct), rest: 'vs forecast', good: revPct >= 0 },
-    { l: 'Occupancy OTB', v: `${otb.toFixed(1)}%`, delta: fmtPts(occPts), rest: `vs ${required}% required`, good: occPts >= 0 },
-    { l: 'Flex Rate vs LY', v: fmtPct(flex) },
-    { l: 'Net Pace vs LY', v: fmtPts(pace) },
+    { l: fcst ? 'Revenue vs Forecast' : 'Revenue vs last year', v: `${revShowPct >= 0 ? '+' : '−'}£${Math.abs(revShowM).toFixed(2)}m`, delta: fmtPct(revShowPct), rest: vs, good: revShowPct >= 0 },
+    { l: fcst ? 'Occupancy vs forecast' : 'Occupancy vs last year', v: `${otb.toFixed(1)}%`, delta: fmtPts(occShow), rest: vs, good: occShow >= 0 },
+    { l: fcst ? 'Flex Rate vs forecast' : 'Flex Rate vs LY', v: fmtPct(flexShow) },
+    { l: fcst ? 'Net Pace vs forecast' : 'Net Pace vs LY', v: fmtPts(paceShow) },
     { l: 'RevPAR Index vs Market', v: index.toFixed(1), delta: fmtPts(index - 100), rest: 'vs market', good: index >= 100 },
   ]
   const pool = estateHotels.filter((h) => inPortfolio(h, k))
@@ -427,15 +434,16 @@ function PricingHealth({ hotels, nights }: { hotels: { under: number; over: numb
   )
 }
 
-function windowOf(row: SegmentRow, period: string, nights: number) {
+function windowOf(row: SegmentRow, period: string, nights: number, baseline: 'ly' | 'fcst') {
   const s = (span: number) => swing(row.segment, period || 'd10', span)
-  const revPct = Math.round((row.t.gap + s(2.4)) * 10) / 10
   const avg = row.hotels.reduce((sum, hotel) => sum + hotel.revpar, 0) / row.hotels.length
+  const fcst = baseline === 'fcst'
+  const revPct = Math.round(((fcst ? row.t.gap : row.t.revLyPct) + s(fcst ? 2.4 : 2.2)) * 10) / 10
   const revK = (avg * 46 * row.hotels.length * nights * revPct) / 100 / 1000
-  const occGap = Math.round((row.t.occYoY + s(1.8)) * 10) / 10
+  const occGap = Math.round(((fcst ? row.t.occFcst : row.t.occYoY) + s(fcst ? 1.6 : 1.8)) * 10) / 10
   const otb = Math.round(Math.min(99, Math.max(40, row.t.fcst + s(4))))
-  const flex = Math.round((row.t.flexYoY + s(1.4)) * 10) / 10
-  const pace = Math.round((row.t.paceYoY + s(1.4)) * 10) / 10
+  const flex = Math.round(((fcst ? row.t.flexFcst : row.t.flexYoY) + s(fcst ? 1.2 : 1.4)) * 10) / 10
+  const pace = Math.round(((fcst ? row.t.paceFcst : row.t.paceYoY) + s(fcst ? 1.2 : 1.4)) * 10) / 10
   return { revPct, revK, otb, occGap, flex, pace, health: pricingHealth(row.segment, period) }
 }
 
@@ -484,8 +492,9 @@ function PerformanceSection({ st, set }: P) {
   const nights = periodNights(period)
   const rows = segmentRows(estateHotels.filter((h) => inPortfolio(h, st.portfolio)))
   const onSort = (k: PerfKey) => setSort((s) => (s.k === k ? { k, dir: (s.dir * -1) as 1 | -1 } : { k, dir: k === 'segment' ? 1 : -1 }))
+  const fcst = st.baseline === 'fcst'
   const shownSeg = rows
-    .map((row) => ({ row, m: windowOf(row, period, nights) }))
+    .map((row) => ({ row, m: windowOf(row, period, nights, fcst ? 'fcst' : 'ly') }))
   balanceMix(shownSeg)
   shownSeg.sort((a, b) => {
       const pick = (item: { row: SegmentRow; m: ReturnType<typeof windowOf> }) => (sort.k === 'segment' ? item.row.segment : sort.k === 'revenue' ? item.m.revPct : sort.k === 'occ' ? item.m.occGap : sort.k === 'flex' ? item.m.flex : sort.k === 'health' ? item.m.health.hotels.under + item.m.health.hotels.over : item.m.pace)
@@ -500,7 +509,9 @@ function PerformanceSection({ st, set }: P) {
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         <h2 className="text-[19px] font-semibold tracking-tight text-gray-900">Performance</h2>
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex flex-wrap items-center gap-3">
+          <span className="eyebrow whitespace-nowrap">Compare with</span>
+          <BaselineControl value={st.baseline} onChange={(baseline) => set({ baseline })} />
           <span className="eyebrow whitespace-nowrap">Planning period</span>
           <div className="w-64"><PeriodPicker value={period} onChange={setPeriod} /></div>
           <button onClick={explore} className="flex h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-brand-700 hover:bg-brand-50">View all in Workspace <ArrowRight className="size-4" /></button>
@@ -511,11 +522,11 @@ function PerformanceSection({ st, set }: P) {
           <div className={segCols}>
             <div className="col-span-full grid grid-cols-subgrid items-center border-b border-gray-200 pb-2">
               <PerfSort k="segment" label="Location type" sort={sort} onSort={onSort} />
+              <PerfSort k="revenue" label={fcst ? 'Revenue vs Forecast' : 'Revenue vs last year'} icon sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="occ" label={fcst ? 'Occupancy vs forecast' : 'Occupancy vs last year'} hint="On the books" icon sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="flex" label={fcst ? 'Flex Rate vs forecast' : 'Flex Rate vs LY'} icon sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="pace" label={fcst ? 'Net Pace vs forecast' : 'Net Pace vs LY'} icon sort={sort} onSort={onSort} className="justify-self-end" />
               <PerfSort k="health" label="Pricing health" icon sort={sort} onSort={onSort} />
-              <PerfSort k="revenue" label="Revenue vs Forecast" icon sort={sort} onSort={onSort} className="justify-self-end" />
-              <PerfSort k="occ" label="Occupancy OTB vs required" hint="On the books" icon sort={sort} onSort={onSort} className="justify-self-end" />
-              <PerfSort k="flex" label="Flex Rate vs LY" icon sort={sort} onSort={onSort} className="justify-self-end" />
-              <PerfSort k="pace" label="Net Pace vs LY" icon sort={sort} onSort={onSort} className="justify-self-end" />
               <span />
             </div>
             {shownSeg.length === 0 && <div className="py-8 text-center text-sm text-gray-500">No location types in this portfolio.</div>}
@@ -540,11 +551,11 @@ function PerformanceSection({ st, set }: P) {
                       <span className="block truncate font-medium text-gray-900">{segment}</span>
                       <span className="block truncate text-[11px] text-gray-500">{hotels.length} {hotels.length === 1 ? 'hotel' : 'hotels'}</span>
                     </span>
-                    <PricingHealth hotels={m.health.hotels} nights={m.health.nights} />
                     <LineFigure primary={moneyGap(m.revK)} secondary={fmtPct(m.revPct)} direction={signedDir(m.revPct)} label={m.revPct > 0 ? 'Ahead' : m.revPct < 0 ? 'Behind' : 'On track'} />
                     <LineFigure primary={`${m.otb}%`} secondary={fmtPts(m.occGap)} direction={signedDir(m.occGap)} label={m.occGap > 0 ? 'Ahead' : m.occGap < 0 ? 'Behind' : 'On track'} />
                     <LineFigure primary={fmtPct(m.flex)} direction={signedDir(m.flex)} label={m.flex > 0 ? 'Up' : m.flex < 0 ? 'Down' : 'Flat'} />
                     <LineFigure primary={fmtPts(m.pace)} direction={signedDir(m.pace)} label={m.pace > 0 ? 'Gaining' : m.pace < 0 ? 'Falling' : 'Steady'} />
+                    <PricingHealth hotels={m.health.hotels} nights={m.health.nights} />
                     <ChevronRight className={cx('size-4 justify-self-end text-gray-400 transition-transform', openRow && 'rotate-90')} />
                   </button>
                   {openRow && (conflicts.length > 0 || also) && (

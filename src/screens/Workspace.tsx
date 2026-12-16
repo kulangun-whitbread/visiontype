@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpDown, Bookmark, Check, CircleCheck, ChevronDown, ChevronRight, Info, Plus, Save, Search, Send, TriangleAlert, X } from 'lucide-react'
-import { codeInfo, codeOrder, codeTone, strategyLabel, type WsFilter, type WsView, type AppState, type Code, type SetState } from '../data'
+import { codeInfo, codeOrder, codeTone, strategyLabel, type WsFilter, type WsView, type AppState, type Baseline, type Code, type SetState } from '../data'
 import { makeIntent, objectives, objKeys, targetText, windows, type ObjKey, approvalNeed, buildChange, clFor, directionFor, estateHotels, hotelByName, scopeOf, scopeLevels, countries, areaEvents, cityOf, roomTypes, rateTypes, channels, roomRows, rateRows, rateFor, teams, hash, type EstateHotel, inPortfolio, portfolioOf, projected, recommendedFor, routeSubmitted, scenariosFor, tierOf, who, workspaceScenarios, type LogicChange, type Scenario } from '../flow'
-import { Badge, Button, Card, Sub, cx, inputCls } from '../components/ui'
-import { HeatMap, perfBg, perfIndex } from '../components/charts'
+import { Badge, BaselineControl, Button, Card, Sub, cx, inputCls } from '../components/ui'
+import { perfBg, perfIndex } from '../components/charts'
 import OccupancyCurve, { occCurveFor } from '../components/OccupancyCurve'
 import { CodeChip, StrategyTag } from './Estate'
 import { HotelSelection } from './HotelChooser'
-import { InsightsBlock, tones } from '../components/Insights'
+import { InsightsBlock } from '../components/Insights'
 import { checksFor, discountLabel, mixOf, moveRange, resultFor, riskFor, summarise, targetOf, tierRow, type Discount, type Inputs, type HotelResult, type Moves, type Risk } from '../buildModel'
-import { hotelsPricedAboveDemand, segmentOf, segmentInfo, segments as allSegments, tradingFor, fmtPct, fmtPts, fmtRev, type Lens } from '../insights'
+import { hotelsPricedAboveDemand, scored, segmentOf, segmentInfo, segments as allSegments, tradingFor, fmtPct, fmtPts, fmtRev, type Lens } from '../insights'
 import PeriodPicker from '../components/PeriodPicker'
 import { periodIsWeekly, periodLabel, periodRange, periodSeed, periodSlots } from '../period'
 
@@ -335,7 +335,7 @@ function Explore({ st, set }: P) {
         </div>
       </Card>
 
-      {chosen.length >= 2 ? <GroupView hotels={chosen} period={period} onClear={() => setPicked(new Set())} set={set} onBuild={openBuild} /> : level < 4 ? <ScopeView hotels={paneHotels} filtered={filtering} viewName={views.find((v) => v.id === f.view)?.name} scope={scope} period={period} drill={drill} set={set} onBuild={openBuild} where={filterWhere(f).filter((part) => part !== (f.segments?.length === 1 && !f.view ? f.segments[0] : ''))} segTitle={f.segments?.length === 1 && !f.view ? f.segments[0] : undefined} /> : <HotelView st={st} set={set} period={period} onBuild={openBuild} />}
+      {chosen.length >= 2 ? <GroupView st={st} hotels={chosen} period={period} onClear={() => setPicked(new Set())} set={set} onBuild={openBuild} /> : level < 4 ? <ScopeView st={st} hotels={paneHotels} filtered={filtering} viewName={views.find((v) => v.id === f.view)?.name} scope={scope} period={period} drill={drill} set={set} onBuild={openBuild} where={filterWhere(f).filter((part) => part !== (f.segments?.length === 1 && !f.view ? f.segments[0] : ''))} segTitle={f.segments?.length === 1 && !f.view ? f.segments[0] : undefined} /> : <HotelView st={st} set={set} period={period} onBuild={openBuild} />}
     </div>
     </div>
   )
@@ -380,7 +380,7 @@ function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; 
 
   return (
     <Card className="min-w-0 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="eyebrow">{scopeLevels[4]}</div>
           <div className="mt-0.5 flex flex-wrap items-center gap-2">
@@ -389,9 +389,10 @@ function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; 
           </div>
           <div className="mt-1 flex items-center gap-2 text-sm text-gray-600">{h.region} · {periodLabel(period)} · Current strategy <StrategyTag code={tier} /> · RevPAR vs plan <b className={cx('font-semibold', h.gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(h.gap)}</b></div>
         </div>
+        <CompareWith st={st} set={set} />
       </div>
 
-      <div className="mt-5"><InsightsBlock key={h.name + (st.wsLens ?? '') + (st.wsTab ?? '')} hotels={[h]} set={set} seed={h.name} lens0={st.wsLens} tab0={st.wsTab} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor(h.name + period, h.occ, h.gap, tier)} dates={periodRange(period) || periodLabel(period)} showPast paired />} /></div>
+      <div className="mt-5"><InsightsBlock key={h.name + (st.wsLens ?? '') + (st.wsTab ?? '')} hotels={[h]} set={set} seed={h.name} lens0={st.wsLens} tab0={st.wsTab} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor(h.name + period, h.occ, h.gap, tier)} dates={periodRange(period) || periodLabel(period)} showPast paired baseline={st.baseline} />} /></div>
 
       <div className="mt-7 border-t border-gray-100 pt-7">
         <b className="text-sm font-semibold text-gray-900">Why it is {h.gap < 0 ? 'below' : 'above'} target</b>
@@ -452,27 +453,38 @@ function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; 
   )
 }
 
-/** Columns for the list under the headline metrics. They follow whichever metric is open. */
-function metricCols(lens: Lens): [string, string, string] {
-  if (lens === 'flex') return ['Flex vs last year', 'Discounted', 'Position']
-  if (lens === 'pace') return ['Pace vs last year', 'Stalled', 'Position']
-  if (lens === 'rev') return ['Revenue vs forecast', 'vs forecast', 'Position']
-  if (lens === 'off') return ['Off model', 'Volume · rate', 'Position']
-  return ['Occupancy', 'vs last year', 'Position']
+function CompareWith({ st, set }: P) {
+  return (
+    <div className="flex flex-none items-center gap-2">
+      <span className="eyebrow whitespace-nowrap">Compare with</span>
+      <BaselineControl value={st.baseline} onChange={(baseline) => set({ baseline })} />
+    </div>
+  )
 }
 
-function metricOf(hs: EstateHotel[], lens: Lens) {
-  if (hs.length === 0) return { sort: 99, primary: '–', secondary: '–', tone: 0, badge: null as ReactNode }
+/** Columns for the list under the headline metrics. They follow whichever metric is open, and the comparison being scored. */
+function metricCols(lens: Lens, baseline: Baseline): [string, string] {
+  const vs = baseline === 'fcst' ? 'vs forecast' : 'vs last year'
+  if (lens === 'flex') return [`Flex ${vs}`, 'Discounted']
+  if (lens === 'pace') return [`Pace ${vs}`, 'Stalled']
+  if (lens === 'rev') return [`Revenue ${vs}`, vs]
+  if (lens === 'off') return ['Off model', 'Volume · rate']
+  return ['Occupancy', vs]
+}
+
+function metricOf(hs: EstateHotel[], lens: Lens, baseline: Baseline) {
+  if (hs.length === 0) return { sort: 99, primary: '–', secondary: '–', tone: 0 }
   const t = tradingFor(hs)
-  if (lens === 'flex') return { sort: t.flexYoY, primary: fmtPct(t.flexYoY), secondary: `${t.disc}%`, tone: t.flexYoY, badge: <Badge variant={tones.flex[t.flexState]}>{t.flexState}</Badge> }
-  if (lens === 'pace') return { sort: t.paceYoY, primary: fmtPts(t.paceYoY), secondary: `${t.stall}%`, tone: t.paceYoY, badge: <Badge variant={tones.pace[t.paceState]}>{t.paceState}</Badge> }
-  if (lens === 'rev') return { sort: t.revK, primary: fmtRev(t.revK), secondary: fmtPct(t.revPct), tone: t.revPct, badge: <Badge variant={tones.occ[t.revState]}>{t.revState}</Badge> }
-  if (lens === 'off') return { sort: t.offPct, primary: `${t.offPct}%`, secondary: `${t.offVolume} · ${t.offRate}`, tone: 0, badge: <Badge variant={t.offPct ? 'info' : 'neutral'}>{t.offPct ? 'Adjusted' : 'On model'}</Badge> }
-  return { sort: t.occYoY, primary: `${Math.round(t.fcst)}%`, secondary: fmtPts(t.occYoY), tone: t.occYoY, badge: <Badge variant={tones.occ[t.occState]}>{t.occState}</Badge> }
+  const g = scored(t, baseline)
+  if (lens === 'flex') return { sort: g.flex, primary: fmtPct(g.flex), secondary: `${t.disc}%`, tone: g.flex }
+  if (lens === 'pace') return { sort: g.pace, primary: fmtPts(g.pace), secondary: `${t.stall}%`, tone: g.pace }
+  if (lens === 'rev') return { sort: g.revK, primary: fmtRev(g.revK), secondary: fmtPct(g.revPct), tone: g.revPct }
+  if (lens === 'off') return { sort: t.offPct, primary: `${t.offPct}%`, secondary: `${t.offVolume} · ${t.offRate}`, tone: 0 }
+  return { sort: g.occ, primary: `${Math.round(t.fcst)}%`, secondary: fmtPts(g.occ), tone: g.occ }
 }
 
-const metricGrid = 'grid-cols-[minmax(0,1.3fr)_7rem_8.25rem_6.25rem]'
-const metricGridCount = 'grid-cols-[minmax(0,1.3fr)_3.5rem_7rem_8.25rem_6.25rem]'
+const metricGrid = 'grid-cols-[minmax(0,1.3fr)_7rem_8.25rem]'
+const metricGridCount = 'grid-cols-[minmax(0,1.3fr)_3.5rem_7rem_8.25rem]'
 const metricTone = (n: number) => (n > 0 ? 'text-positive' : n < 0 ? 'text-red-600' : 'text-gray-600')
 
 function placeOf(hotels: EstateHotel[]) {
@@ -498,9 +510,8 @@ function filterWhere(f: WsFilter) {
   return parts
 }
 
-function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segTitle, onBuild, where }: { set: SetState; segTitle?: string; hotels: EstateHotel[]; filtered: boolean; viewName?: string; scope: string[]; period: string; drill: (path: string[], hotel?: string) => void; onBuild: (names: string[], ruleId: string) => void; where: string[] }) {
+function ScopeView({ st, hotels, filtered, viewName, scope, period, drill, set, segTitle, onBuild, where }: P & { segTitle?: string; hotels: EstateHotel[]; filtered: boolean; viewName?: string; scope: string[]; period: string; drill: (path: string[], hotel?: string) => void; onBuild: (names: string[], ruleId: string) => void; where: string[] }) {
   const level = scope.length
-  const [tab, setTab] = useState<'table' | 'map'>('table')
   const [lens, setLens] = useState<Lens>('occ')
   const title = filtered ? segTitle ?? viewName ?? 'Filtered view' : scope[level - 1] ?? 'Whole estate'
   const areaTitle = scope[level - 1] ?? 'Whole estate'
@@ -520,83 +531,74 @@ function ScopeView({ hotels, filtered, viewName, scope, period, drill, set, segT
   const rows = rl < 3 ? [...new Set([...(rl === 0 && !filtered ? countries : []), ...hotels.map((h) => scopeOf(h)[rl])])].map((name) => ({ name, hs: hotels.filter((h) => scopeOf(h)[rl] === name) })) : hotels.map((h) => ({ name: h.name, hs: [h] }))
   const event = level === 2 ? areaEvents[areaTitle] : undefined
   const cols = rl < 3 ? metricGridCount : metricGrid
-  const heads = metricCols(lens)
+  const heads = metricCols(lens, st.baseline)
   const childName = ['Countries', 'Regions', 'Cities', 'Hotels'][rl]
 
   return (
     <Card className="min-w-0 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="eyebrow">{segTitle ? 'Location type' : filtered ? 'Filtered View' : scopeLevels[level]}</div>
           <h2 className="mt-0.5 text-[22px] font-semibold tracking-tight text-gray-900">{title}</h2>
           <div className="mt-1 text-sm text-gray-600">{[periodLabel(period), `${hotels.length} ${hotels.length === 1 ? 'hotel' : 'hotels'}`, ...where].join(' · ')}</div>
           {segTitle && <div className="mt-0.5 text-xs text-gray-500">{segmentInfo[segTitle as keyof typeof segmentInfo]}</div>}
         </div>
-        {event && <span className="max-w-xs text-right text-xs text-gray-500">{event}</span>}
-      </div>
-      <div className="mt-5"><InsightsBlock key={title + hotels.length} hotels={hotels} set={set} seed={title + period} lens0={lens} onLens={setLens} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor(areaTitle + period, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${title}`} showPast={false} paired />} /></div>
-      <div className="mt-7 border-t border-gray-100 pt-7">
-        <div className="mb-3 flex items-center justify-between gap-3">
-          <div className="text-sm font-semibold text-gray-900">{childName} <span className="font-normal text-gray-500 tabular">{rows.length}</span></div>
-          <div className="flex h-8 w-fit items-center rounded-lg border border-gray-200 bg-surface p-0.5">
-            {([['table', 'Table'], ['map', 'Map']] as const).map(([k, l]) => (
-              <button key={k} onClick={() => setTab(k)} className={cx('flex h-full cursor-pointer items-center rounded-md px-3 text-[13px] font-medium transition-colors', tab === k ? 'bg-brand-50 text-brand-700' : 'text-gray-500 hover:text-gray-900')}>{l}</button>
-            ))}
-          </div>
+        <div className="flex flex-col items-end gap-2">
+          <CompareWith st={st} set={set} />
+          {event && <span className="max-w-xs text-right text-xs text-gray-500">{event}</span>}
         </div>
-        {tab === 'map' ? (
-          <HeatMap points={hotels.map((h) => ({ id: h.name, lon: h.lon, lat: h.lat, gap: h.gap, onClick: () => drill(rl < 3 ? scopeOf(h).slice(0, rl + 1) : scopeOf(h), rl < 3 ? undefined : h.name), tip: <><div className="font-semibold text-gray-900">{h.name}</div><div className={h.gap < 0 ? 'text-red-600' : 'text-positive'}>{h.gap >= 0 ? '+' : '−'}{Math.abs(h.gap)}% vs plan</div></> }))} />
-        ) : (
+      </div>
+      <div className="mt-5"><InsightsBlock key={title + hotels.length} hotels={hotels} set={set} seed={title + period} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor(areaTitle + period, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${title}`} showPast={false} paired baseline={st.baseline} />} /></div>
+      <div className="mt-7 border-t border-gray-100 pt-7">
+        <div className="mb-3 text-sm font-semibold text-gray-900">{childName} <span className="font-normal text-gray-500 tabular">{rows.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">
         <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', cols)}><span>{childName}</span>{rl < 3 && <span className="text-right">Hotels</span>}{heads.map((h) => <span key={h} className="text-right whitespace-nowrap">{h}</span>)}</div>
-        {rows.map((r) => ({ ...r, metric: metricOf(r.hs, lens) })).sort((a, b) => a.metric.sort - b.metric.sort).map(({ name, hs, metric }) => (
+        {rows.map((r) => ({ ...r, metric: metricOf(r.hs, lens, st.baseline) })).sort((a, b) => a.metric.sort - b.metric.sort).map(({ name, hs, metric }) => (
             <button key={name} onClick={() => (rl < 3 ? drill(scopeOf(hs[0]).slice(0, rl + 1)) : drill(scopeOf(hs[0]), name))} className={cx('grid w-full cursor-pointer items-center gap-3 border-b border-gray-100 py-2.5 text-left text-sm last:border-b-0 hover:bg-gray-50', cols)}>
               <span className="truncate font-medium text-gray-900">{name}</span>
               {rl < 3 && <span className="text-right tabular">{hs.length}</span>}
               <span className={cx('text-right font-semibold tabular', lens === 'occ' ? 'text-gray-900' : metricTone(metric.tone))}>{metric.primary}</span>
               <span className={cx('text-right tabular', lens === 'occ' ? metricTone(metric.tone) : 'text-gray-600')}>{metric.secondary}</span>
-              <span className="flex justify-end">{metric.badge ?? <span className="text-gray-400">–</span>}</span>
             </button>
         ))}
         </div>
-        )}
       </div>
     </Card>
   )
 }
 
-function GroupView({ hotels, period, onClear, set, onBuild }: { hotels: EstateHotel[]; period: string; onClear: () => void; set: SetState; onBuild: (names: string[], ruleId: string) => void }) {
+function GroupView({ st, hotels, period, onClear, set, onBuild }: P & { hotels: EstateHotel[]; period: string; onClear: () => void; onBuild: (names: string[], ruleId: string) => void }) {
   const avg = (f: (h: EstateHotel) => number) => hotels.reduce((s, h) => s + f(h), 0) / hotels.length
   const gap = avg((h) => h.gap)
   const occ = avg((h) => h.occ)
   const [lens, setLens] = useState<Lens>('occ')
-  const heads = metricCols(lens)
-  const groupGrid = 'grid-cols-[minmax(0,1.3fr)_4.5rem_7rem_8.25rem_6.25rem]'
+  const heads = metricCols(lens, st.baseline)
+  const groupGrid = 'grid-cols-[minmax(0,1.3fr)_4.5rem_7rem_8.25rem]'
   return (
     <Card className="min-w-0 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="text-[22px] font-semibold tracking-tight text-gray-900">{hotels.length} hotels selected</h2>
           <div className="mt-1 text-sm text-gray-600">{periodLabel(period)} · {placeOf(hotels)}</div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <CompareWith st={st} set={set} />
           <Button variant="ghost" size="sm" onClick={onClear}>Clear selection</Button>
         </div>
       </div>
-      <div className="mt-5"><InsightsBlock key={"group" + hotels.map((h) => h.name).join()} hotels={hotels} set={set} seed={"selection" + period + hotels.length} lens0={lens} onLens={setLens} onBuild={onBuild} occExtra={<OccupancyCurve d={occCurveFor("selection" + period + hotels.length, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${hotels.length} hotels`} showPast={false} paired />} /></div>
+      <div className="mt-5"><InsightsBlock key={"group" + hotels.map((h) => h.name).join()} hotels={hotels} set={set} seed={"selection" + period + hotels.length} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor("selection" + period + hotels.length, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${hotels.length} hotels`} showPast={false} paired baseline={st.baseline} />} /></div>
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">Hotels <span className="font-normal text-gray-500 tabular">{hotels.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">
         <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', groupGrid)}><span>Hotel</span><span>Strategy</span>{heads.map((h) => <span key={h} className="text-right whitespace-nowrap">{h}</span>)}</div>
-        {[...hotels].sort((a, b) => metricOf([a], lens).sort - metricOf([b], lens).sort).map((h) => {
-          const metric = metricOf([h], lens)
+        {[...hotels].sort((a, b) => metricOf([a], lens, st.baseline).sort - metricOf([b], lens, st.baseline).sort).map((h) => {
+          const metric = metricOf([h], lens, st.baseline)
           return (
           <button key={h.name} onClick={() => set({ wsHotel: h.name })} className={cx('grid w-full cursor-pointer items-center gap-3 border-b border-gray-100 py-2.5 text-left text-sm last:border-b-0 hover:bg-gray-50', groupGrid)}>
             <span className="min-w-0 truncate"><span className="font-medium text-gray-900">{h.name}</span><span className="text-gray-500">, {h.region}</span></span>
             <span><CodeChip code={tierOf(h)} /></span>
             <span className={cx('text-right font-semibold tabular', lens === 'occ' ? 'text-gray-900' : metricTone(metric.tone))}>{metric.primary}</span>
             <span className={cx('text-right tabular', lens === 'occ' ? metricTone(metric.tone) : 'text-gray-600')}>{metric.secondary}</span>
-            <span className="flex justify-end">{metric.badge}</span>
           </button>
           )
         })}

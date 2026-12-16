@@ -694,20 +694,22 @@ function RateRangeChart({ c, fromP, toP, nights }: { c: LogicChange; fromP: numb
   return (
     <div>
       <div className="text-[15px] font-semibold text-gray-900">Rate range, today → recommendation</div>
-      <p className="mt-1 text-xs text-gray-500">Lowest to highest flex rate on sale for each night. The tick marks the mid rate.</p>
-      <div className="mt-4 flex flex-col gap-3">
+      <p className="mt-1 text-xs text-gray-500">Lowest to highest flex rate on sale for each night. The tick marks the mid rate. Each numbered mark is one dial step from today's mid to the recommendation.</p>
+      <div className="mt-4 flex flex-col gap-6">
         {rows.map((row) => {
           const same = row.today.mid === row.proposed.mid
+          const moving = (row.dir === 'up' || row.dir === 'down') && row.steps > 0 && !same
           return (
             <div key={row.label} className="grid grid-cols-[6.25rem_minmax(0,1fr)_auto] items-center gap-x-4">
               <span className="text-[13px] text-gray-700">{row.label}</span>
               <div className="flex min-w-[10rem] flex-col justify-center gap-1.5">
                 <RangeBar band={row.today} x={x} tone="bg-gray-400" />
+                {moving && <StepRail from={row.today.mid} to={row.proposed.mid} steps={row.steps} x={x} />}
                 <RangeBar band={row.proposed} x={x} tone="bg-[#6f9f3a]" />
               </div>
-              <div className="text-right text-[12px] leading-4 whitespace-nowrap">
+              <div className="flex flex-col items-end gap-2 text-right text-[12px] leading-5 whitespace-nowrap">
                 <div className="font-medium text-gray-800">{dialPhrase(row.dir, row.steps)}</div>
-                <div className="mt-0.5 tabular">
+                <div className="tabular">
                   <span className="text-gray-500">£{row.today.low}–£{row.today.high}</span>
                   <span className="text-gray-400"> → </span>
                   <span className="font-semibold text-gray-900">£{row.proposed.low}–£{row.proposed.high}</span>
@@ -733,7 +735,24 @@ function RateRangeChart({ c, fromP, toP, nights }: { c: LogicChange; fromP: numb
         <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-gray-400" />Today</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2 w-4 rounded-full bg-[#6f9f3a]" />Recommendation</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-px bg-gray-800" />Mid rate</span>
+        <span className="inline-flex items-center gap-1.5"><span className="flex size-4 items-center justify-center rounded-full bg-[#6f9f3a] text-[9px] font-semibold text-white">1</span>Dial step</span>
       </div>
+    </div>
+  )
+}
+
+/** Numbered marks along the mid-rate move, one per dial step. The last mark sits on the recommended mid. */
+function StepRail({ from, to, steps, x }: { from: number; to: number; steps: number; x: (v: number) => number }) {
+  const marks = Array.from({ length: steps }, (_, i) => ({ n: i + 1, v: from + ((to - from) * (i + 1)) / steps }))
+  const left = Math.min(x(from), x(to))
+  const width = Math.abs(x(to) - x(from))
+  return (
+    <div className="relative h-5" aria-hidden>
+      <div className="absolute top-1/2 h-px bg-gray-300" style={{ left: `${left}%`, width: `${width}%` }} />
+      <span className="absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-400" style={{ left: `${x(from)}%` }} />
+      {marks.map((m) => (
+        <span key={m.n} className="absolute top-1/2 flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#6f9f3a] text-[9px] font-semibold leading-none text-white" style={{ left: `${x(m.v)}%` }}>{m.n}</span>
+      ))}
     </div>
   )
 }
@@ -749,23 +768,107 @@ function RangeBar({ band, x, tone }: { band: RateBand; x: (v: number) => number;
   )
 }
 
-function Expect({ c, brief, shown, fromP, toP, revenueV, occV, occS }: { c: LogicChange; brief: ProposalBrief; shown: ProposalBrief['central']; fromP: number; toP: number; revenueV: string; occV: string; occS?: string }) {
-  const up = c.delta >= 0
+/** Occupancy to arrival, in the same frame as the Workspace curves. */
+function ExpectCurve({ up, fromP, toP }: { up: boolean; fromP: number; toP: number }) {
+  const [hover, setHover] = useState<number | null>(null)
+  const labels = ['24w', '20w', 'Today', '16w', '12w', '8w', '4w', 'Arrival']
+  const today = 2
+  const forecast = [5, 11, 18, 28, 40, 55, 72, 90]
+  const books = [4, 16, 48]
+  const fast = [48, 66, 84, 98, 100, 100]
+  const slow = [48, 56, 66, 78, 90, 100]
+  const held = up ? fast : slow
+  const approved = up ? slow : fast
+  const minY = -6
+  const maxY = 108
+  const xPct = (i: number) => (i / (labels.length - 1)) * 100
+  const yPct = (v: number) => 92 - ((v - minY) / (maxY - minY)) * 84
+  const line = (arr: number[], start: number) => arr.map((v, i) => `${xPct(i + start)},${yPct(v)}`).join(' ')
+  const yTicks = [100, 75, 50, 25, 0]
+  const at = (arr: number[] | null, i: number, start = 0) => {
+    if (!arr) return null
+    const idx = i - start
+    return idx >= 0 && idx < arr.length ? arr[idx] : null
+  }
+  return (
+    <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="text-[15px] font-semibold leading-5 text-gray-900">Occupancy to arrival</div>
+          <div className="mt-1.5 text-xs text-gray-500">On the books against the forecast. From today, approved against held.</div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
+          <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-gray-400" />Forecast</span>
+          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-brand-300" />If held</span>
+          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-brand-600" />On the books, then approved</span>
+        </div>
+      </div>
+      <div className="mt-5 rounded-xl border border-gray-200 bg-surface p-4">
+        <div className="flex gap-2">
+          <div className="flex h-56 w-8 flex-none flex-col justify-between py-1 text-right text-[11px] text-gray-400 tabular">
+            {yTicks.map((v) => <span key={v}>{v}%</span>)}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="relative h-56" onMouseLeave={() => setHover(null)}>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full overflow-visible" role="img" aria-label="Forecast occupancy, on the books to today, then if the rate is approved or held">
+                {yTicks.map((v) => (
+                  <line key={v} x1={0} x2={100} y1={yPct(v)} y2={yPct(v)} className="stroke-gray-100" vectorEffect="non-scaling-stroke" />
+                ))}
+                <line x1={xPct(today)} x2={xPct(today)} y1={4} y2={95} className="stroke-brand-200" strokeDasharray="3 3" vectorEffect="non-scaling-stroke" />
+                <polygon points={`0,95 ${line(books, 0)} ${xPct(today)},95`} className="fill-brand-500/10" />
+                <polyline points={line(forecast, 0)} fill="none" className="stroke-gray-400" strokeWidth={1.75} strokeDasharray="5 4" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                <polyline points={line(held, today)} fill="none" className="stroke-brand-300" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                <polyline points={line(books, 0)} fill="none" className="stroke-brand-600" strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                <polyline points={line(approved, today)} fill="none" className="stroke-brand-600" strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                {hover !== null && <line x1={xPct(hover)} x2={xPct(hover)} y1={4} y2={95} className="stroke-gray-300" vectorEffect="non-scaling-stroke" />}
+                {labels.map((label, i) => (
+                  <rect key={label} x={xPct(i) - 6} y={0} width={12} height={100} fill="transparent" onMouseEnter={() => setHover(i)} />
+                ))}
+              </svg>
+              <span className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${xPct(today)}%`, top: `${yPct(books[today])}%` }}>
+                <span className="block size-3.5 rounded-full border-2 border-surface bg-brand-600 shadow-sm ring-4 ring-brand-500/20" />
+              </span>
+              <span className="pointer-events-none absolute top-0.5 -translate-x-1/2 rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold whitespace-nowrap text-brand-700" style={{ left: `${xPct(today)}%` }}>
+                Today · £{fromP} → £{toP}
+              </span>
+              {hover !== null && (
+                <div className="pointer-events-none absolute top-7 z-20 -translate-x-1/2 rounded-lg border border-gray-200 bg-surface px-2.5 py-1.5 text-[11px] whitespace-nowrap shadow-md" style={{ left: `${Math.min(78, Math.max(22, xPct(hover)))}%` }}>
+                  <div className="font-semibold text-gray-900">{labels[hover] === 'Today' ? 'Today' : labels[hover] === 'Arrival' ? 'Arrival' : `${labels[hover]} to arrival`}</div>
+                  <div className="text-gray-600 tabular">
+                    Forecast {forecast[hover]}%
+                    {at(books, hover) != null ? ` · On the books ${at(books, hover)}%` : ''}
+                    {at(held, hover, today) != null ? ` · Held ${at(held, hover, today)}%` : ''}
+                    {at(approved, hover, today) != null ? ` · Approved ${at(approved, hover, today)}%` : ''}
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="relative mt-2 h-4">
+              {labels.map((label, i) => (
+                <span
+                  key={label}
+                  className={cx(
+                    'absolute top-0 text-[10.5px] whitespace-nowrap',
+                    i === 0 ? 'left-0' : i === labels.length - 1 ? 'right-0' : '-translate-x-1/2',
+                    i === today ? 'font-semibold text-brand-700' : 'text-gray-500',
+                  )}
+                  style={i === 0 || i === labels.length - 1 ? undefined : { left: `${xPct(i)}%` }}
+                >
+                  {label}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Expect({ c, shown, fromP, toP, revenueV, occV, occS }: { c: LogicChange; brief: ProposalBrief; shown: ProposalBrief['central']; fromP: number; toP: number; revenueV: string; occV: string; occS?: string }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-      <div>
-        <p className="text-[13px] leading-relaxed text-gray-700">{up
-          ? 'A higher rate slows the build in the short term, so the night sells later. It still sells out, and every room sells at a higher rate.'
-          : 'A lower rate brings bookings forward on the nights that are trailing. The revenue effect is the extra rooms, less the lower rate.'}</p>
-        <svg viewBox="0 0 320 140" className="mt-3 w-full" role="img" aria-label="Occupancy if the change is approved, against holding the current rate">
-          <path d="M16 118 C 90 116, 150 108, 300 36" fill="none" stroke="#d1d5db" strokeDasharray="4 3" strokeWidth="2" />
-          <path d="M16 118 C 80 116, 130 78, 300 22" fill="none" stroke={up ? '#059669' : '#d97706'} strokeWidth="2.5" />
-          <circle cx="168" cy="70" r="3.5" fill="#111827" />
-          <text x="16" y="14" className="fill-gray-500" fontSize="11">Occupancy</text>
-          <text x="250" y="132" className="fill-gray-400" fontSize="10">Arrival</text>
-        </svg>
-        <p className="text-[11px] text-gray-500">Solid line is the recommendation. Dashed line is holding the current rate. {brief.approvalRisk}</p>
-      </div>
+      <ExpectCurve up={c.delta >= 0} fromP={fromP} toP={toP} />
       <div>
         <div className="text-[28px] leading-none font-semibold tracking-tight text-positive tabular">{revenueV}</div>
         <p className="mt-1 text-[13px] text-gray-600">Extra revenue vs holding. RevPAR {shown.revpar}.</p>

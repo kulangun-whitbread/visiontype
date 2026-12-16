@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowUpRight, History, Lock, TrendingUp } from 'lucide-react'
-import { strategyLabel, type Code } from '../data'
+import { strategyLabel, type Baseline, type Code } from '../data'
 import { hash } from '../flow'
 import { cx } from './ui'
 
@@ -64,7 +64,7 @@ function MilestoneGlyph({ kind }: { kind: CurveMilestone['icon'] }) {
   return <TrendingUp className="size-3.5" />
 }
 
-export default function OccupancyCurve({ d, dates, showPast, paired }: { d: OccCurveData; dates: string; showPast: boolean; paired?: boolean }) {
+export default function OccupancyCurve({ d, dates, showPast, paired, baseline = 'ly' }: { d: OccCurveData; dates: string; showPast: boolean; paired?: boolean; baseline?: Baseline }) {
   const [selM, setSelM] = useState(d.milestones.length - 1)
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const activeM = d.milestones[Math.min(selM, d.milestones.length - 1)]
@@ -77,17 +77,18 @@ export default function OccupancyCurve({ d, dates, showPast, paired }: { d: OccC
 
   const todayIdx = d.ty.length - 1
   const todayTy = d.ty[todayIdx]
+  const fcst = baseline === 'fcst'
 
   return (
     <div className={paired ? 'contents' : undefined}>
       <div className={cx('flex min-w-0 flex-wrap items-start justify-between gap-3', paired && 'xl:col-start-1 xl:row-start-1')}>
         <div>
           <div className="text-[15px] font-semibold leading-5 text-gray-900">Occupancy curve vs required</div>
-          <div className="mt-1.5 text-xs text-gray-500">Sellable occupancy this year and last year, against the required curve.</div>
+          <div className="mt-1.5 text-xs text-gray-500">{fcst ? 'Figures score this year against the required curve. Last year stays on the chart.' : 'Figures score this year against last year. The required curve stays on the chart.'}</div>
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
-          <span className="flex items-center gap-1.5"><span className="w-4 border-t-2 border-dashed border-gray-400" />Sellable Occupancy Required</span>
-          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-brand-300" />Sellable Occupancy LY</span>
+          <span className={cx('flex items-center gap-1.5', fcst && 'font-semibold text-gray-900')}><span className="w-4 border-t-2 border-dashed border-gray-400" />Sellable Occupancy Required</span>
+          <span className={cx('flex items-center gap-1.5', !fcst && 'font-semibold text-gray-900')}><span className="h-0.5 w-4 bg-brand-300" />Sellable Occupancy LY</span>
           <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-brand-600" />Sellable Occupancy TY</span>
           {showPast && (
             <span className="flex items-center gap-1.5">
@@ -127,8 +128,8 @@ export default function OccupancyCurve({ d, dates, showPast, paired }: { d: OccC
                   className="fill-brand-500/10"
                 />
 
-                <polyline points={pts(d.required)} fill="none" className="stroke-gray-400" strokeDasharray="5 4" strokeWidth={1.75} vectorEffect="non-scaling-stroke" />
-                <polyline points={pts(d.ly)} fill="none" className="stroke-brand-300" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+                <polyline points={pts(d.required)} fill="none" className="stroke-gray-400" strokeDasharray="5 4" strokeWidth={fcst ? 2.5 : 1.75} vectorEffect="non-scaling-stroke" />
+                <polyline points={pts(d.ly)} fill="none" className="stroke-brand-300" strokeWidth={fcst ? 2 : 2.75} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
                 <polyline points={pts(d.ty)} fill="none" className="stroke-brand-600" strokeWidth={2.5} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
 
                 {/* Hover vertical guide */}

@@ -1,6 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import { Sparkles } from 'lucide-react'
-import type { Variant } from '../data'
+import type { Baseline, Variant } from '../data'
 
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ')
 export { cx }
@@ -87,6 +87,22 @@ export function Pill({ on, onClick, children }: { on: boolean; onClick?: () => v
       {children}
     </button>
   )
+}
+
+/** Joined segments, the same control as Price bands / Discount model. */
+export function Segmented<T extends string>({ items, value, onChange, label }: { items: [T, string][]; value: T; onChange: (v: T) => void; label: string }) {
+  return (
+    <div role="group" aria-label={label} className="flex h-8 w-fit flex-none items-center rounded-lg border border-gray-200 bg-surface p-0.5">
+      {items.map(([k, l]) => (
+        <button key={k} type="button" aria-pressed={value === k} onClick={() => onChange(k)} className={cx('flex h-full cursor-pointer items-center rounded-md px-3 text-[13px] font-medium whitespace-nowrap transition-colors', value === k ? 'bg-brand-50 text-brand-700' : 'text-gray-500 hover:text-gray-900')}>{l}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Last year or forecast. Neither side is an off state. */
+export function BaselineControl({ value, onChange }: { value: Baseline; onChange: (v: Baseline) => void }) {
+  return <Segmented label="Compare with" items={[['ly', 'Last year'], ['fcst', 'Forecast']]} value={value === 'fcst' ? 'fcst' : 'ly'} onChange={onChange} />
 }
 
 export function Tabs<T extends string>({ items, value, onChange }: { items: [T, string][]; value: T; onChange: (v: T) => void }) {

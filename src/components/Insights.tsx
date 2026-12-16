@@ -3,7 +3,8 @@ import { ArrowRight, ChevronDown, Lightbulb, SlidersHorizontal } from 'lucide-re
 import { FlexChart, OffModelChart, PaceChart, RevenueChart } from './MetricCharts'
 import type { SetState, Variant } from '../data'
 import type { EstateHotel } from '../flow'
-import { drillFor, fmtPct, fmtPts, fmtRev, insightsFor, offModelOf, offWeeks, segmentRows, tradingFor, type FlexState, type Lens, type OccState, type PaceState, type Trading } from '../insights'
+import type { Baseline } from '../data'
+import { bands, drillFor, fmtPct, fmtPts, fmtRev, insightsFor, offModelOf, offWeeks, scored, segmentRows, tradingFor, type FlexState, type Lens, type OccState, type PaceState, type Trading } from '../insights'
 import { Badge, Button, Card, cx } from './ui'
 
 /* ------------------------------ 3x3x3 position ------------------------------ */
@@ -28,33 +29,37 @@ export function Triple({ t, labels }: { t: Trading; labels?: boolean }) {
 
 /* ------------------------------ Headline metrics ----------------------------- */
 
-const lenses: { k: Lens; label: string; hint: string; value: (t: Trading) => string; note: (t: Trading) => string }[] = [
-  { k: 'occ', label: 'Occupancy', hint: 'Occupancy vs last year', value: (t) => fmtPts(t.occYoY), note: (t) => `${t.fcst}% forecast` },
-  { k: 'flex', label: 'Flex rate', hint: 'Average flex rate paid vs last year', value: (t) => fmtPct(t.flexYoY), note: () => 'vs last year' },
-  { k: 'pace', label: 'Pace position', hint: 'Pickup vs last year', value: (t) => fmtPts(t.paceYoY), note: () => 'pickup vs last year' },
-  { k: 'rev', label: 'Revenue', hint: 'Revenue vs forecast', value: (t) => fmtRev(t.revK), note: () => 'vs forecast' },
-  { k: 'off', label: 'Off model', hint: 'Hotels adjusted off the calculated strategy', value: (t) => `${t.offPct}%`, note: (t) => `${t.offVolume} volume · ${t.offRate} rate` },
-]
+function lenses(baseline: Baseline) {
+  const s = (t: Trading) => scored(t, baseline)
+  const vs = baseline === 'fcst' ? 'vs forecast' : 'vs last year'
+  return [
+    { k: 'occ' as const, label: 'Occupancy', hint: `Occupancy ${vs}`, value: (t: Trading) => fmtPts(s(t).occ), note: () => vs, n: (t: Trading) => s(t).occ },
+    { k: 'flex' as const, label: 'Flex rate', hint: `Average flex rate paid ${vs}`, value: (t: Trading) => fmtPct(s(t).flex), note: () => vs, n: (t: Trading) => s(t).flex },
+    { k: 'pace' as const, label: 'Pace position', hint: `Pickup ${vs}`, value: (t: Trading) => fmtPts(s(t).pace), note: () => (baseline === 'fcst' ? 'pickup vs forecast' : 'pickup vs last year'), n: (t: Trading) => s(t).pace },
+    { k: 'rev' as const, label: 'Revenue', hint: `Revenue ${vs}`, value: (t: Trading) => fmtRev(s(t).revK), note: () => vs, n: (t: Trading) => s(t).revK },
+    { k: 'off' as const, label: 'Off model', hint: 'Hotels adjusted off the calculated strategy', value: (t: Trading) => `${t.offPct}%`, note: (t: Trading) => `${t.offVolume} volume · ${t.offRate} rate`, n: () => 0 },
+  ]
+}
 
-/** The old status tag, drawn as the colour of the figure. Adjusted stays black. */
-function metricTone(k: Lens, t: Trading) {
-  if (k === 'occ') return t.occState === 'Behind' ? 'text-red-600' : t.occState === 'Ahead' ? 'text-positive' : 'text-gray-900'
-  if (k === 'flex') return t.flexState === 'Up' ? 'text-positive' : t.flexState === 'Back' ? 'text-red-600' : 'text-gray-900'
-  if (k === 'pace') return t.paceState === 'Falling' ? 'text-red-600' : t.paceState === 'Gaining' ? 'text-positive' : 'text-gray-900'
-  if (k === 'rev') return t.revState === 'Behind' ? 'text-red-600' : t.revState === 'Ahead' ? 'text-positive' : 'text-gray-900'
+/** The old status tag, drawn as the colour of the figure being scored. Off model stays black. */
+function metricTone(k: Lens, n: number) {
+  if (k === 'occ') return n >= bands.occ ? 'text-positive' : n <= -bands.occ ? 'text-red-600' : 'text-gray-900'
+  if (k === 'flex') return n >= bands.flex ? 'text-positive' : n <= -bands.flex ? 'text-red-600' : 'text-gray-900'
+  if (k === 'pace') return n >= bands.pace ? 'text-positive' : n <= -bands.pace ? 'text-red-600' : 'text-gray-900'
+  if (k === 'rev') return n > 0 ? 'text-positive' : n < 0 ? 'text-red-600' : 'text-gray-900'
   return 'text-gray-900'
 }
 
 /** Headline metrics. Each opens its own drill-down. Revenue sits to the right of pace, then Off model. */
-function Headline({ t, sel, onSel }: { t: Trading; sel: Lens | null; onSel: (l: Lens) => void }) {
+function Headline({ t, sel, onSel, baseline }: { t: Trading; sel: Lens | null; onSel: (l: Lens) => void; baseline: Baseline }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
-      {lenses.map((l) => {
+      {lenses(baseline).map((l) => {
         const on = sel === l.k
         return (
           <button key={l.k} onClick={() => onSel(l.k)} aria-pressed={on} title={l.hint} className={cx('flex cursor-pointer flex-col gap-1 rounded-xl border p-4 text-left transition-all', on ? 'border-brand-400 bg-brand-50/50 ring-2 ring-brand-100' : 'border-gray-200 hover:border-gray-300')}>
             <span className="eyebrow">{l.label}</span>
-            <span className={cx('text-[26px] leading-tight font-semibold tracking-tight tabular', metricTone(l.k, t))}>{l.value(t)}</span>
+            <span className={cx('text-[26px] leading-tight font-semibold tracking-tight tabular', metricTone(l.k, l.n(t)))}>{l.value(t)}</span>
             <span className="truncate text-xs text-gray-500">{l.note(t)}</span>
           </button>
         )
@@ -82,16 +87,21 @@ function Head({ cols }: { cols: string[] }) {
 const rowCls = 'grid items-center gap-3 border-b border-gray-100 py-2 text-[13px] tabular last:border-b-0'
 const rowStyle = (n: number) => ({ gridTemplateColumns: `minmax(0,1.6fr) ${Array.from({ length: n - 1 }, () => 'minmax(0,1fr)').join(' ')}` })
 
-function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens; t: Trading; seed: string; many: boolean; hotels: EstateHotel[]; tab0?: 'anchors' | 'bands' | 'discounts' | null; occExtra?: React.ReactNode }) {
+function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra, baseline }: { lens: Lens; t: Trading; seed: string; many: boolean; hotels: EstateHotel[]; tab0?: 'anchors' | 'bands' | 'discounts' | null; occExtra?: React.ReactNode; baseline: Baseline }) {
   const d = drillFor(seed, t)
+  const gap = scored(t, baseline)
+  const occShift = gap.occ - t.occYoY
+  const flexShift = gap.flex - t.flexYoY
+  const paceShift = gap.pace - t.paceYoY
   const [flexTab, setFlexTab] = useState<'bands' | 'discounts'>(tab0 === 'discounts' ? 'discounts' : 'bands')
   const [offTab, setOffTab] = useState<'where' | 'week'>('where')
   const avg = many ? 'Average across the hotels in view. ' : ''
+  const vs = gap.vs
 
   if (lens === 'flex') {
     return (
       <div>
-        <FlexChart seed={seed} flexYoY={t.flexYoY} />
+        <FlexChart seed={seed} flexYoY={t.flexYoY} baseline={baseline} />
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-6">
           <div><div className="text-[15px] font-semibold leading-5 text-gray-900">What is behind flex rate</div><div className="mt-1.5 text-xs text-gray-500">{avg}Price bands and the discount model.</div></div>
           <Tabs items={[['bands', 'Price bands'], ['discounts', 'Discount model']]} value={flexTab} onChange={setFlexTab} />
@@ -130,38 +140,44 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
     const rows = many ? segmentRows(hotels) : []
     return (
       <div>
-        <RevenueChart seed={seed} t={t} />
+        <RevenueChart seed={seed} t={t} baseline={baseline} />
         <div className="mt-8 border-t border-gray-100 pt-6">
-        <div className="text-[15px] font-semibold leading-5 text-gray-900">Revenue vs forecast</div>
-        <div className="mt-1.5 text-xs text-gray-500">{avg}Occupancy against the forecast, and the net revenue gap.</div>
+        <div className="text-[15px] font-semibold leading-5 text-gray-900">Revenue {vs}</div>
+        <div className="mt-1.5 text-xs text-gray-500">{avg}Occupancy against {baseline === 'fcst' ? 'the forecast' : 'last year'}, and the net revenue gap.</div>
         <div className="mt-4">
           <Head cols={['Driver', 'Position', 'Revenue']} />
-          {d.revenue.map((row) => (
+          {d.revenue.map((row) => {
+            const money = t.revK === 0 ? 0 : row.money * (gap.revK / t.revK)
+            return (
             <div key={row.label} className={rowCls} style={rowStyle(3)}>
-              <span className="font-medium text-gray-900">{row.label}</span>
-              <span className={cx('text-right font-semibold', tone(row.money))}>{row.note}</span>
-              <span className={cx('text-right font-semibold', tone(row.money))}>{fmtRev(row.money)}</span>
+              <span className="font-medium text-gray-900">{baseline === 'fcst' ? row.label : 'Occupancy vs last year'}</span>
+              <span className={cx('text-right font-semibold', tone(gap.occ))}>{fmtPts(gap.occ)}</span>
+              <span className={cx('text-right font-semibold', tone(money))}>{fmtRev(money)}</span>
             </div>
-          ))}
+            )
+          })}
           <div className={rowCls} style={rowStyle(3)}>
-            <span className="font-medium text-gray-900">Net vs forecast</span>
-            <span className={cx('text-right font-semibold', tone(t.revPct))}>{fmtPct(t.revPct)}</span>
-            <span className={cx('text-right font-semibold', tone(t.revK))}>{fmtRev(t.revK)}</span>
+            <span className="font-medium text-gray-900">Net {vs}</span>
+            <span className={cx('text-right font-semibold', tone(gap.revPct))}>{fmtPct(gap.revPct)}</span>
+            <span className={cx('text-right font-semibold', tone(gap.revK))}>{fmtRev(gap.revK)}</span>
           </div>
         </div>
         {many && (
           <div className="mt-6">
             <div className="text-[15px] font-semibold leading-5 text-gray-900">By location type</div>
             <div className="mt-3">
-              <Head cols={['Location type', 'Hotels', 'Revenue', 'Position']} />
-              {rows.map(({ segment, hotels: hs, t: tr }) => (
+              <Head cols={['Location type', 'Hotels', 'Revenue', vs]} />
+              {rows.map(({ segment, hotels: hs, t: tr }) => {
+                const g = scored(tr, baseline)
+                return (
                 <div key={segment} className={rowCls} style={rowStyle(4)}>
                   <span className="font-medium text-gray-900">{segment}</span>
                   <span className="text-right text-gray-600">{hs.length}</span>
-                  <span className={cx('text-right font-semibold', tone(tr.revK))}>{fmtRev(tr.revK)}</span>
-                  <span className={cx('text-right font-semibold', tone(tr.revPct))}>{fmtPct(tr.revPct)}</span>
+                  <span className={cx('text-right font-semibold', tone(g.revK))}>{fmtRev(g.revK)}</span>
+                  <span className={cx('text-right font-semibold', tone(g.revPct))}>{fmtPct(g.revPct)}</span>
                 </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}
@@ -242,18 +258,19 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
     const rows = [...d.channels].sort((a, b) => a.pace - b.pace)
     return (
       <div>
-        <PaceChart seed={seed} hotels={hotels} paceYoY={t.paceYoY} />
+        <PaceChart seed={seed} hotels={hotels} paceYoY={t.paceYoY} baseline={baseline} />
         <div className="mt-8 border-t border-gray-100 pt-6">
         <div className="text-[15px] font-semibold leading-5 text-gray-900">Pace by channel</div>
-        <div className="mt-1.5 text-xs text-gray-500">{avg}Pickup vs last year in each sales channel, weakest first. {t.stall}% of site nights are stalled by OTA restrictions.</div>
+        <div className="mt-1.5 text-xs text-gray-500">{avg}Pickup {vs} in each sales channel, weakest first. {t.stall}% of site nights are stalled by OTA restrictions.</div>
         <div className="mt-4">
-          <Head cols={['Channel', 'Share of rooms', 'Pace vs last year', 'Position']} />
+          <Head cols={['Channel', 'Share of rooms', `Pace ${vs}`, 'Position']} />
           {rows.map((c) => {
-            const s = c.pace >= 0.5 ? 'Gaining' : c.pace <= -0.5 ? 'Falling' : 'Holding'
+            const pace = Math.round((c.pace + paceShift) * 10) / 10
+            const s = pace >= 0.5 ? 'Gaining' : pace <= -0.5 ? 'Falling' : 'Holding'
             return (
               <div key={c.name} className={rowCls} style={rowStyle(4)}>
                 <span className="font-medium text-gray-900">{c.name}{c.ota && <span className="ml-1.5 text-[11px] font-normal text-gray-500">OTA</span>}</span><span className="text-right text-gray-600">{c.share}%</span>
-                <span className={cx('text-right font-semibold', tone(c.pace))}>{fmtPts(c.pace)}</span>
+                <span className={cx('text-right font-semibold', tone(pace))}>{fmtPts(pace)}</span>
                 <span className="text-right"><Badge variant={paceTone[s as PaceState]}>{s}</Badge></span>
               </div>
             )
@@ -276,16 +293,16 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
           <thead>
             <tr className="border-b border-gray-200 eyebrow">
               <th className="py-1.5 pr-4 text-left font-semibold">Day</th>
-              <th className="px-3 py-1.5 text-right font-semibold whitespace-nowrap">Occupancy vs LY</th>
-              <th className="py-1.5 pl-3 text-right font-semibold whitespace-nowrap">Flex rate vs LY</th>
+              <th className="px-3 py-1.5 text-right font-semibold whitespace-nowrap">Occupancy {baseline === 'fcst' ? 'vs forecast' : 'vs LY'}</th>
+              <th className="py-1.5 pl-3 text-right font-semibold whitespace-nowrap">Flex rate {baseline === 'fcst' ? 'vs forecast' : 'vs LY'}</th>
             </tr>
           </thead>
           <tbody>
             {d.dow.map((x) => (
               <tr key={x.d} className="border-b border-gray-100 last:border-b-0">
                 <td className="py-2 pr-6 font-medium text-gray-900">{x.d}</td>
-                <td className={cx('px-4 py-2 text-right font-semibold', tone(x.occ))}>{fmtPts(x.occ)}</td>
-                <td className={cx('py-2 pl-4 text-right font-semibold', tone(x.flex))}>{fmtPct(x.flex)}</td>
+                <td className={cx('px-4 py-2 text-right font-semibold', tone(x.occ + occShift))}>{fmtPts(x.occ + occShift)}</td>
+                <td className={cx('py-2 pl-4 text-right font-semibold', tone(x.flex + flexShift))}>{fmtPct(x.flex + flexShift)}</td>
               </tr>
             ))}
           </tbody>
@@ -301,7 +318,7 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra }: { lens: Lens
  * The Workspace body: the headline metrics, what the rules say to do about them,
  * and the drill-down behind whichever metric is open. Works for one hotel or any group.
  */
-export function InsightsBlock({ hotels, set, seed, lens0, onLens, tab0, occExtra, onBuild }: { hotels: EstateHotel[]; set: SetState; seed: string; lens0?: Lens | null; onLens?: (lens: Lens) => void; tab0?: 'anchors' | 'bands' | 'discounts' | null; occExtra?: React.ReactNode; onBuild?: (names: string[], ruleId: string) => void }) {
+export function InsightsBlock({ hotels, set, seed, lens0, onLens, tab0, occExtra, onBuild, baseline = 'ly' }: { hotels: EstateHotel[]; set: SetState; seed: string; lens0?: Lens | null; onLens?: (lens: Lens) => void; tab0?: 'anchors' | 'bands' | 'discounts' | null; occExtra?: React.ReactNode; onBuild?: (names: string[], ruleId: string) => void; baseline?: Baseline }) {
   const t = tradingFor(hotels)
   const insights = insightsFor(hotels).slice(0, 2)
   const [pick, setPick] = useState<Lens>(lens0 ?? 'occ')
@@ -314,9 +331,9 @@ export function InsightsBlock({ hotels, set, seed, lens0, onLens, tab0, occExtra
 
   return (
     <div className="flex flex-col gap-6">
-      <Headline t={t} sel={sel} onSel={choose} />
+      <Headline t={t} sel={sel} onSel={choose} baseline={baseline} />
 
-      <div className="rounded-xl border border-gray-200 p-5"><Drilldown key={sel} lens={sel} t={t} seed={seed} many={many} hotels={hotels} tab0={tab0} occExtra={occExtra} /></div>
+      <div className="rounded-xl border border-gray-200 p-5"><Drilldown key={sel + baseline} lens={sel} t={t} seed={seed} many={many} hotels={hotels} tab0={tab0} occExtra={occExtra} baseline={baseline} /></div>
 
       <div>
         <button type="button" aria-expanded={insightsOpen} onClick={() => setInsightsOpen(!insightsOpen)} className="flex cursor-pointer items-center gap-2 text-[15px] font-semibold text-gray-900">

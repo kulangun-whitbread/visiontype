@@ -1,3 +1,4 @@
+import type { Baseline } from './data'
 import { channels, hash, type EstateHotel } from './flow'
 
 /* ---------------------------------------------------------------------------
@@ -83,10 +84,16 @@ const gapBias = (s: Segment) => segmentBias[s].occ * 0.9 + segmentBias[s].flex *
 export interface Trading {
   /** Occupancy vs last year, in points. */
   occYoY: number
+  /** Occupancy on the books vs the forecast, in points. */
+  occFcst: number
   /** Average flex rate paid vs last year, in %. */
   flexYoY: number
+  /** Flex rate vs the forecast flex rate, in %. */
+  flexFcst: number
   /** Booking pace (pickup) vs last year, in points. */
   paceYoY: number
+  /** Booking pace vs the forecast pace, in points. */
+  paceFcst: number
   occState: OccState
   flexState: FlexState
   paceState: PaceState
@@ -106,6 +113,10 @@ export interface Trading {
   revK: number
   /** Revenue vs forecast, in %. Follows RevPAR vs plan for the same hotels. */
   revPct: number
+  /** Revenue vs last year, in £ thousands. */
+  revLyK: number
+  /** Revenue vs last year, in %. */
+  revLyPct: number
   revState: OccState
   /** Share of hotels adjusted off the model. For one hotel, 100 or 0. */
   offPct: number
@@ -144,14 +155,19 @@ function hotelTrading(h: EstateHotel): Trading {
   const under = clamp(Math.round(9 + Math.max(0, occYoY) * 2 + Math.max(0, -flexYoY) * (occYoY >= 0 ? 1.5 : 0.2) + noise(h, 'un', 4)), 2, 45)
   const off = offModelOf(h)
   const revPct = h.gap
+  const occFcst = r1(clamp(h.gap * 0.22 + noise(h, 'of', 2.4), -9, 8))
+  const flexFcst = r1(clamp(-flexYoY * 0.45 + noise(h, 'ff', 2.2), -9, 9))
+  const paceFcst = r1(clamp(-paceYoY * 0.55 + noise(h, 'pf', 1.8), -7, 7))
+  const revLyPct = r1(clamp(1.6 + occYoY * 0.25 + noise(h, 'rl', 1.4), -9, 9))
+  const revLyK = r1((h.revpar * REV_ROOM_NIGHTS * revLyPct) / 100 / 1000)
   const t: Trading = {
-    occYoY, flexYoY, paceYoY,
+    occYoY, occFcst, flexYoY, flexFcst, paceYoY, paceFcst,
     occState: occStateOf(occYoY), flexState: flexStateOf(flexYoY), paceState: paceStateOf(paceYoY),
     fcst: h.occ, gap: h.gap,
     over, under, correct: 100 - over - under,
     stall: h.name === 'Birmingham NEC' ? 17 : clamp(Math.round(7 + noise(h, 'st', 10) + (h.occ >= 88 ? 4 : 0)), 1, 28),
     disc: clamp(Math.round(24 + noise(h, 'dc', 20) + Math.max(0, -flexYoY) * 1.5), 8, 55),
-    revPct, revK: r1((h.revpar * REV_ROOM_NIGHTS * revPct) / 100 / 1000), revState: occStateOf(revPct),
+    revPct, revK: r1((h.revpar * REV_ROOM_NIGHTS * revPct) / 100 / 1000), revLyPct, revLyK, revState: occStateOf(revPct),
     offVolume: off.volume ? 1 : 0, offRate: off.rate ? 1 : 0, offPct: off.volume || off.rate ? 100 : 0,
   }
   memo.set(h.name, t)
@@ -164,18 +180,20 @@ export function tradingFor(hs: EstateHotel[]): Trading {
   const ts = hs.map(hotelTrading)
   const avg = (f: (t: Trading) => number) => (ts.length ? ts.reduce((a, t) => a + f(t), 0) / ts.length : 0)
   const occYoY = r1(avg((t) => t.occYoY)), flexYoY = r1(avg((t) => t.flexYoY)), paceYoY = r1(avg((t) => t.paceYoY))
+  const occFcst = r1(avg((t) => t.occFcst)), flexFcst = r1(avg((t) => t.flexFcst)), paceFcst = r1(avg((t) => t.paceFcst))
+  const revLyPct = r1(avg((t) => t.revLyPct))
   const over = Math.round(avg((t) => t.over)), under = Math.round(avg((t) => t.under))
   const gap = r1(hs.reduce((a, h) => a + h.gap + gapBias(segmentOf(h)), 0) / (hs.length || 1))
   const offVolume = ts.reduce((a, t) => a + t.offVolume, 0)
   const offRate = ts.reduce((a, t) => a + t.offRate, 0)
   const adjusted = ts.filter((t) => t.offVolume || t.offRate).length
   return {
-    occYoY, flexYoY, paceYoY,
+    occYoY, occFcst, flexYoY, flexFcst, paceYoY, paceFcst,
     occState: occStateOf(occYoY), flexState: flexStateOf(flexYoY), paceState: paceStateOf(paceYoY),
     fcst: Math.round(avg((t) => t.fcst)), gap,
     over, under, correct: 100 - over - under,
     stall: Math.round(avg((t) => t.stall)), disc: Math.round(avg((t) => t.disc)),
-    revPct: gap, revK: r1(ts.reduce((a, t) => a + t.revK, 0)), revState: occStateOf(gap),
+    revPct: gap, revK: r1(ts.reduce((a, t) => a + t.revK, 0)), revLyPct, revLyK: r1(ts.reduce((a, t) => a + t.revLyK, 0)), revState: occStateOf(gap),
     offVolume, offRate, offPct: ts.length ? Math.round((adjusted / ts.length) * 100) : 0,
   }
 }
@@ -187,6 +205,20 @@ export function segmentRows(pool: EstateHotel[]): SegmentRow[] {
     .map((segment) => { const hotels = pool.filter((h) => segmentOf(h) === segment); return { segment, hotels, t: tradingFor(hotels) } })
     .filter((r) => r.hotels.length > 0)
     .sort((a, b) => a.t.gap - b.t.gap)
+}
+
+/** The gap the headline, the table column and the chart key are scoring. */
+export function scored(t: Trading, baseline: Baseline = 'ly') {
+  const ly = baseline !== 'fcst'
+  return {
+    ly,
+    vs: ly ? 'vs last year' : 'vs forecast',
+    occ: ly ? t.occYoY : t.occFcst,
+    flex: ly ? t.flexYoY : t.flexFcst,
+    pace: ly ? t.paceYoY : t.paceFcst,
+    revK: ly ? t.revLyK : t.revK,
+    revPct: ly ? t.revLyPct : t.revPct,
+  }
 }
 
 export const fmtPts = (n: number) => `${n >= 0 ? '+' : '−'}${Math.abs(n).toFixed(1)} pts`

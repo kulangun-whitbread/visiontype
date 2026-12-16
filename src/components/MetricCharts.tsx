@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { hash } from '../flow'
+import type { Baseline } from '../data'
 import { fmtPts, type Trading } from '../insights'
 import type { EstateHotel } from '../flow'
 import { TODAY, tradingWeeks } from '../period'
@@ -22,6 +23,8 @@ type Series = {
   kind: Kind
   /** Filled circles on each week, for a position read against another series. */
   dots?: boolean
+  /** The comparison the headline is scoring. The other lines stay drawn. */
+  emphasis?: boolean
   format?: (value: number, index: number) => string
 }
 
@@ -106,7 +109,7 @@ function CurveChart({ title, note, series, format, axisFormat, minSpan, marker }
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
           {drawn.map((s) => (
-            <span key={s.name} className="flex items-center gap-1.5">
+            <span key={s.name} className={cx('flex items-center gap-1.5', s.emphasis && 'font-semibold text-gray-900')}>
               <Swatch kind={s.kind} dots={s.dots} />
               {s.name}
             </span>
@@ -135,7 +138,7 @@ function CurveChart({ title, note, series, format, axisFormat, minSpan, marker }
                   points={pts(s.values)}
                   fill="none"
                   className={s.kind === 'ty' ? 'stroke-brand-600' : s.kind === 'ly' ? 'stroke-brand-300' : 'stroke-gray-400'}
-                  strokeWidth={s.kind === 'ty' ? 2.5 : s.kind === 'ly' ? 2 : 1.75}
+                  strokeWidth={(s.emphasis ? 0.75 : 0) + (s.kind === 'ty' ? 2.5 : s.kind === 'ly' ? 2 : 1.75)}
                   strokeDasharray={s.kind === 'required' ? '5 4' : undefined}
                   strokeLinejoin="round"
                   strokeLinecap="round"
@@ -213,22 +216,23 @@ function fmtK(n: number) {
 
 /* ----------------------------------- Pace ----------------------------------- */
 
-export function PaceChart({ seed, paceYoY }: { seed: string; hotels: EstateHotel[]; paceYoY: number }) {
+export function PaceChart({ seed, paceYoY, baseline = 'ly' }: { seed: string; hotels: EstateHotel[]; paceYoY: number; baseline?: Baseline }) {
   const n = WEEKS.length
   const ty = around(seed, 'pace-ty', n, paceYoY, 1.1).map((v) => Math.round(v * 10) / 10)
   const ly = around(seed, 'pace-ly', n, 0, 0.55).map((v) => Math.round(v * 10) / 10)
   const required = around(seed, 'pace-rq', n, paceYoY * 0.35, 0.35).map((v) => Math.round(v * 10) / 10)
+  const fcst = baseline === 'fcst'
   return (
     <CurveChart
-      title="Pace vs last year"
-      note="Pickup this year and last year, against the required pace, by trading week."
+      title={fcst ? 'Pace vs forecast' : 'Pace vs last year'}
+      note={fcst ? 'Headline scores pickup against the required pace. Last year stays on the chart.' : 'Headline scores pickup against last year. The required pace stays on the chart.'}
       format={fmtPts}
       axisFormat={(v) => (Math.abs(v) < 0.05 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)}
       minSpan={4}
       marker={`This week · ${fmtPts(ty[0])}`}
       series={[
-        { name: 'Required pace', values: required, kind: 'required' },
-        { name: 'Pace last year', values: ly, kind: 'ly' },
+        { name: 'Required pace', values: required, kind: 'required', emphasis: fcst },
+        { name: 'Pace last year', values: ly, kind: 'ly', emphasis: !fcst },
         { name: 'Pace this year', values: ty, kind: 'ty' },
       ]}
     />
@@ -237,7 +241,7 @@ export function PaceChart({ seed, paceYoY }: { seed: string; hotels: EstateHotel
 
 /* --------------------------------- Flex rate -------------------------------- */
 
-export function FlexChart({ seed, flexYoY }: { seed: string; flexYoY: number }) {
+export function FlexChart({ seed, flexYoY, baseline = 'ly' }: { seed: string; flexYoY: number; baseline?: Baseline }) {
   const n = WEEKS.length
   const base = 118 + (hash(seed + 'adr') % 28)
   const ly = around(seed, 'flex-ly', n, base, 14).map((v) => Math.round(v))
@@ -247,16 +251,17 @@ export function FlexChart({ seed, flexYoY }: { seed: string; flexYoY: number }) 
     if (Math.abs(rounded - current[i]) >= 6) return rounded
     return current[i] + (rounded >= current[i] ? 8 : -8)
   })
+  const fcst = baseline === 'fcst'
   return (
     <CurveChart
       title="Flex rate"
-      note="Last year's flex rate as a line. Each week, the current position against the target."
+      note={fcst ? 'Headline scores the current position against the target. Last year stays on the chart.' : 'Headline scores the current position against last year. The target stays on the chart.'}
       format={(v) => `£${Math.round(v)}`}
       minSpan={16}
       marker={`This week · £${current[0]}`}
       series={[
-        { name: 'Target', values: target, kind: 'required', dots: true },
-        { name: 'Flex rate last year', values: ly, kind: 'ly' },
+        { name: 'Target', values: target, kind: 'required', dots: true, emphasis: fcst },
+        { name: 'Flex rate last year', values: ly, kind: 'ly', emphasis: !fcst },
         { name: 'Current position', values: current, kind: 'ty', dots: true },
       ]}
     />
@@ -265,7 +270,7 @@ export function FlexChart({ seed, flexYoY }: { seed: string; flexYoY: number }) 
 
 /* ---------------------------------- Revenue --------------------------------- */
 
-export function RevenueChart({ seed, t }: { seed: string; t: Trading }) {
+export function RevenueChart({ seed, t, baseline = 'ly' }: { seed: string; t: Trading; baseline?: Baseline }) {
   const n = WEEKS.length
   const weekly = Math.max(24, Math.round((Math.abs(t.revK) || 80) / 6))
   const forecast = around(seed, 'rev-fc', n, weekly, weekly * 0.14).map((v) => Math.max(8, Math.round(v)))
@@ -274,16 +279,18 @@ export function RevenueChart({ seed, t }: { seed: string; t: Trading }) {
   const bookedFactor = 0.72 + (hash(seed + 'bk') % 16) / 100
   const booked = around(seed, 'rev-bk', n, weekly * bookedFactor, weekly * 0.1).map((v) => Math.max(4, Math.round(v)))
   const bookedPct = Math.round((booked[0] / forecast[0]) * 100)
+  const fcst = baseline === 'fcst'
+  const lyGap = booked[0] - ly[0]
   return (
     <CurveChart
       title="Revenue"
-      note="Booked revenue against the forecast and against last year, by trading week."
+      note={fcst ? 'Headline scores booked revenue against the forecast. Last year stays on the chart.' : 'Headline scores booked revenue against last year. The forecast stays on the chart.'}
       format={fmtK}
       minSpan={Math.max(8, weekly * 0.2)}
-      marker={`Booked · ${bookedPct}%`}
+      marker={fcst ? `Booked · ${bookedPct}%` : `vs last year · ${fmtK(lyGap)}`}
       series={[
-        { name: 'Revenue vs forecast', values: forecast, kind: 'required', format: (v, i) => `${fmtK(v)} forecast · ${fmtK(booked[i] - v)}` },
-        { name: 'Revenue vs last year', values: ly, kind: 'ly', format: (v, i) => `${fmtK(v)} · ${fmtK(booked[i] - v)} vs last year` },
+        { name: 'Revenue vs forecast', values: forecast, kind: 'required', emphasis: fcst, format: (v, i) => `${fmtK(v)} forecast · ${fmtK(booked[i] - v)}` },
+        { name: 'Revenue vs last year', values: ly, kind: 'ly', emphasis: !fcst, format: (v, i) => `${fmtK(v)} · ${fmtK(booked[i] - v)} vs last year` },
         {
           name: `Booked revenue · ${bookedPct}%`,
           values: booked,

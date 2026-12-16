@@ -327,6 +327,22 @@ const baseLogicChanges: LogicChange[] = [
     impact: { revpar: '+£10 per room night', occ: '−1 pt to 90%', profpar: '+£12k over 4 nights' },
   },
   {
+    id: 'brighton-clocks', hotel: 'Brighton Seafront', region: 'South', portfolio: 'south',
+    event: 'Burning the Clocks on Brighton seafront', dates: 'Sun 20 – Mon 21 Dec',
+    from: 'VR', to: 'R', delta: 15, gbp: 18, hrs: 3, status: 'pending', requested: '07:10, Mon 14 Dec', suggestedBy: 'System',
+    signals: [sig.event('Parade along the seafront, then fireworks'), sig.search('2.4× normal for 20–21 Dec'), sig.pace('+22% for event nights'), sig.occ('91% at current rate')],
+    impact: { revpar: '+£16 per room night', occ: '−1 pt to 90%', profpar: '+£9k over 2 nights' },
+    intent: makeIntent('event', 15, fcst, 'Occupancy at 90% or above', '20–21 Dec', 'ARR on event nights'),
+  },
+  {
+    id: 'newquay-fireworks', hotel: 'Newquay Seafront', region: 'South', portfolio: 'south',
+    event: 'New Year fireworks on Newquay harbour', dates: 'Wed 30 Dec – Fri 1 Jan',
+    from: 'V', to: 'RV', delta: 12, gbp: 14, hrs: 8, status: 'pending', requested: '23:15, Sun 13 Dec', suggestedBy: 'System',
+    signals: [sig.event('Harbour fireworks, town at capacity'), sig.search('1.9× normal for New Year'), sig.pace('+19%'), sig.occ('88% at current rate')],
+    impact: { revpar: '+£12 per room night', occ: '−2 pts to 86%', profpar: '+£7k over 3 nights' },
+    intent: makeIntent('event', 12, fcst, 'Occupancy no more than 2 pts below baseline', '30 Dec – 1 Jan', 'ARR on New Year nights'),
+  },
+  {
     id: 'rail', hotel: 'London Waterloo', region: 'London', portfolio: 'london',
     event: 'Rail strike cuts arrivals into Waterloo', dates: 'Tue 22 – Wed 23 Dec',
     from: 'RV', to: 'VR', delta: -11, gbp: -18, hrs: 4, status: 'pending', requested: '06:40, Mon 14 Dec', suggestedBy: 'System',
@@ -348,7 +364,7 @@ const baseLogicChanges: LogicChange[] = [
 ]
 
 // For the demo, the engine handles the vast majority of changes: only a few need a person.
-const stillPending = new Set([WEMBLEY, 'kingscross', 'glasgow', 'nec'])
+const stillPending = new Set([WEMBLEY, 'kingscross', 'glasgow', 'nec', 'brighton-clocks', 'newquay-fireworks'])
 const demoteRules: Record<string, string> = {
   heathrow: 'Forecast occupancy ≥ 92% → push rate',
   nec: 'Booking pace vs LY ≥ +15% → push rate', rail: 'Competitor rate gap ≤ −8% → push volume',
@@ -594,7 +610,7 @@ const clearFilter: AppState['wsFilter'] = { period: 'Feb 2027', q: '', stats: []
 
 /** The state each story step shows, so presenters can jump to any step. */
 export function storyState(journey: Journey, step: number): Partial<AppState> {
-  const reset: Partial<AppState> = { journey, jstep: step, email: null, approveOpen: false, clock: 'now', lfilter: 'all', lsort: 'delta', selL: WEMBLEY, selR: WEMBLEY, rfilter: 'all', reviewTab: 'status', builder: false, ruleDraft: null, team: 'london', portfolio: 'whole', thresholds: initialThresholds, tracked: initialTracked, lchanges: initialLogicChanges, reviseOf: null, wsLens: null, wsTab: null, wsMode: 'explore', wsScope: [], wsGroup: [], wsPicked: [], wsFrom: null, wsStance: 0, wsFilter: clearFilter }
+  const reset: Partial<AppState> = { journey, jstep: step, email: null, approveOpen: false, clock: 'now', lfilter: 'all', lsort: 'delta', selL: WEMBLEY, selR: WEMBLEY, rfilter: 'all', reviewTab: 'status', builder: false, ruleDraft: null, team: 'london', portfolio: 'whole', thresholds: initialThresholds, tracked: initialTracked, lchanges: initialLogicChanges, reviseOf: null, wsLens: null, wsTab: null, baseline: 'ly', wsMode: 'explore', wsScope: [], wsGroup: [], wsPicked: [], wsFrom: null, wsStance: 0, wsFilter: clearFilter }
   const w = (p: Partial<LogicChange>) => initialLogicChanges.map((c) => (c.id === WEMBLEY ? { ...c, ...p } : c))
   const wLive = w({ ...pmApproved, ...clApproved, status: 'live', liveAt: '11:47, Mon 14 Dec' })
   if (journey === 1) {

@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpRight, Ban, BellRing, Building2, CalendarDays, ChevronDown, ChevronRight, Info, Check, Search, CircleCheck, Gauge, History, Link2, Loader2, Lock, Radio, ShieldAlert, SlidersHorizontal, Sparkles, TrendingUp, TriangleAlert, Undo2, X } from 'lucide-react'
-import { codeOrder, strategyLabel, type AppState, type Code, type SetState } from '../data'
+import { ArrowDown, ArrowUp, ArrowUpRight, Ban, BellRing, Building2, CalendarDays, ChevronDown, ChevronRight, Info, Check, Search, CircleCheck, Gauge, History, Link2, Lock, Radio, ShieldAlert, SlidersHorizontal, Sparkles, TrendingUp, TriangleAlert, Undo2, X } from 'lucide-react'
+import { codeOrder, plainEvent, strategyLabel, type AppState, type Code, type SetState } from '../data'
 import { awaitingText, approvalNeed, channels, clFor, effStatus, estateHotels, hash, inPortfolio, isMine, models, openHours, overBy, portfolioOf, regionImpact, scopeOf, who, recentMoves, sortChanges, WEMBLEY, type LogicChange, type LStatus, type Thresholds } from '../flow'
 import { periodMatchesLabel } from '../period'
 import PeriodPicker from '../components/PeriodPicker'
@@ -83,7 +83,7 @@ export default function Approvals({ st, set }: P) {
   const { groups, labels } = decisionGroups(st)
   const [q, setQ] = useState('')
   const resolvedTab = st.lfilter === 'auto'
-  const sorted = sortChanges(list.filter((c) => groups[st.lfilter](c) && (!q || `${c.hotel} ${c.event}`.toLowerCase().includes(q.toLowerCase()))), st.lsort, st.clock)
+  const sorted = sortChanges(list.filter((c) => groups[st.lfilter](c) && (!q || `${c.hotel} ${plainEvent(c.event)}`.toLowerCase().includes(q.toLowerCase()))), st.lsort, st.clock)
   // In the resolved list, "time" means most recent first.
   const shown = resolvedTab && st.lsort === 'time' ? sorted.reverse() : sorted
   const sel = shown.find((c) => c.id === st.selL) || shown[0]
@@ -296,7 +296,7 @@ function Detail({ c, st, set, meName }: P & { c: LogicChange; meName: string }) 
         <section>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h2 className="text-[22px] leading-snug font-semibold tracking-tight text-gray-900">{c.event}</h2>
+              <h2 className="text-[22px] leading-snug font-semibold tracking-tight text-gray-900">{plainEvent(c.event)}</h2>
               {(c.urgent || tracked != null) && (
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   {c.urgent && <Badge variant="destructive"><BellRing className="size-3" />Urgent</Badge>}
@@ -389,7 +389,7 @@ function ActionArea({ c, st, set, es, mine, need, notify, approveCL, reject, wit
       <div className="mt-5 grid grid-cols-1 gap-3 border-t border-gray-100 pt-5 md:grid-cols-2">
         <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
           <div className="flex items-center gap-2 text-[13px] font-semibold text-emerald-800"><CircleCheck className="size-4" />Approved {c.pmAt} by {c.pmBy}</div>
-          <div className="mt-2 flex items-center gap-2 text-[13px] text-gray-700"><Loader2 className="size-3.5 text-amber-600" />Pending approval by <b className="font-semibold">{cl.name}</b>, {cl.role}</div>
+          <div className="mt-2 text-[13px] text-gray-700">Pending approval by <b className="font-semibold">{cl.name}</b>, {cl.role}</div>
           <div className="mt-1 text-xs text-gray-500">{cl.first} has been notified by email and Teams.</div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" variant="outline" icon={<Undo2 />} onClick={withdraw}>Cancel request</Button>
@@ -411,9 +411,9 @@ function ActionArea({ c, st, set, es, mine, need, notify, approveCL, reject, wit
       <div className="mt-5 grid grid-cols-1 gap-3 border-t border-gray-100 pt-5 md:grid-cols-2">
         <div className={cx('rounded-xl border p-4', c.status === 'live' ? 'border-emerald-200 bg-emerald-50/60' : 'border-brand-200 bg-brand-50/60')}>
           {c.status === 'live' ? (
-            <div className="flex items-center gap-2 text-[15px] font-semibold text-emerald-800"><span className="relative flex size-2.5"><span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-60" /><span className="relative inline-flex size-2.5 rounded-full bg-emerald-500" /></span>Pricing change live</div>
+            <div className="flex items-center gap-2 text-[15px] font-semibold text-emerald-800"><span className="size-2.5 rounded-full bg-emerald-500" />Pricing change live</div>
           ) : (
-            <div className="flex items-center gap-2 text-[15px] font-semibold text-brand-800"><Loader2 className="size-4 animate-spin" />Pricing change being processed</div>
+            <div className="text-[15px] font-semibold text-brand-800">Pricing change being processed</div>
           )}
           <div className="mt-2 space-y-0.5 text-[12.5px] text-gray-700">
             {c.pmBy && <div>Suggested by {c.pmBy} · {c.pmAt}</div>}

@@ -1,6 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, BellRing, ChevronRight, Search, TriangleAlert, X } from 'lucide-react'
-import type { AppState, SetState } from '../data'
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, BellRing, ChevronRight, TriangleAlert } from 'lucide-react'
+import { plainEvent, type AppState, type SetState } from '../data'
 import { ABERDEEN, hash, effStatus, estateHotels, impactedHotels, inPortfolio, intentShort, isMine, openHours, portfolioOf, sortChanges, WEMBLEY, type LogicChange } from '../flow'
 import { Badge, BaselineControl, Card, cx } from '../components/ui'
 import PeriodPicker from '../components/PeriodPicker'
@@ -176,8 +176,6 @@ function ChangesSection({ st, set }: P) {
   const t = st.thresholds
   const [tab, setTab] = useState<'pending' | 'tracked' | 'auto'>('pending')
   const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: 'open', dir: -1 })
-  // Tracked table: its own search, verdict filter and sort, so it holds up at 5 rows or 300.
-  const [tq, setTq] = useState('')
   const [tverdict, setTverdict] = useState<string>('all')
   const [tsort, setTsort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: 'verdict', dir: -1 })
   const list = st.lchanges.filter((c) => inPortfolio(c, st.portfolio))
@@ -193,7 +191,7 @@ function ChangesSection({ st, set }: P) {
   })
   const verdictCounts = trows.reduce<Record<string, number>>((m, r) => ({ ...m, [r.vd.v]: (m[r.vd.v] ?? 0) + 1 }), {})
   const tShown = trows
-    .filter((r) => (tverdict === 'all' || r.vd.v === tverdict) && (!tq || `${r.c.hotel} ${r.c.event}`.toLowerCase().includes(tq.toLowerCase())))
+    .filter((r) => tverdict === 'all' || r.vd.v === tverdict)
     .sort((a, b) => {
       const key = (r: (typeof trows)[number]) => (tsort.k === 'event' ? r.c.hotel : (r.due ? 10 : 0) + sev[r.vd.v])
       const x = key(a), y = key(b)
@@ -249,11 +247,6 @@ function ChangesSection({ st, set }: P) {
         {tab === 'tracked' && (
           <div className="mt-3">
             <div className="flex flex-wrap items-center gap-2 pb-3">
-              <label className="flex h-8 min-w-[180px] flex-1 items-center gap-2 rounded-lg border border-gray-200 bg-surface px-2.5 text-gray-400 focus-within:border-brand-400">
-                <Search className="size-4 flex-none" />
-                <input aria-label="Search tracked changes" value={tq} onChange={(e) => setTq(e.target.value)} placeholder="Search hotel or change" className="min-w-0 flex-1 bg-transparent text-[13px] text-gray-900 outline-none placeholder:text-gray-400" />
-                {tq && <button aria-label="Clear search" onClick={() => setTq('')} className="cursor-pointer text-gray-400 hover:text-gray-700"><X className="size-4" /></button>}
-              </label>
               <select aria-label="Filter by verdict" value={tverdict} onChange={(e) => setTverdict(e.target.value)} className="h-8 cursor-pointer rounded-lg border border-gray-200 bg-surface px-2 text-[13px] font-medium text-gray-800">
                 <option value="all">All verdicts ({trows.length})</option>
                 {(Object.keys(sev) as (keyof typeof sev)[]).filter((v) => verdictCounts[v]).map((v) => <option key={v} value={v}>{v} ({verdictCounts[v]})</option>)}
@@ -270,14 +263,14 @@ function ChangesSection({ st, set }: P) {
             {tShown.length === 0 && (
               <div className="py-8 text-center text-sm text-gray-500">
                 {trows.length === 0 ? 'No tracked changes.' : 'No tracked changes match.'}
-                {trows.length > 0 && <button onClick={() => { setTq(''); setTverdict('all') }} className="ml-1.5 cursor-pointer font-medium text-brand-700 hover:underline">Clear filters</button>}
+                {trows.length > 0 && <button onClick={() => setTverdict('all')} className="ml-1.5 cursor-pointer font-medium text-brand-700 hover:underline">Clear filters</button>}
               </div>
             )}
             {tShown.map(({ c, vd, review, due }) => (
               <div key={c.id} className={cx('relative grid items-center gap-3 border-b border-gray-100 py-2.5 text-sm last:border-b-0 hover:bg-gray-50', tcols, due && 'bg-brand-50/60')}>
                 <button onClick={() => open(c, 'tracked')} className="min-w-0 cursor-pointer pl-1 text-left after:absolute after:inset-0 after:content-['']">
                   <span className="flex items-center gap-2 font-medium text-gray-900"><span className={cx('size-2.5 flex-none rounded-full', ragDot[vd.rag])} /><span className="truncate">{c.hotel}</span></span>
-                  <span className="mt-0.5 flex items-center gap-1.5 pl-[18px] text-xs text-gray-500"><span className="truncate">{c.event}</span>{due && <Badge variant="brand" dot>Reminder due</Badge>}</span>
+                  <span className="mt-0.5 flex items-center gap-1.5 pl-[18px] text-xs text-gray-500"><span className="truncate">{plainEvent(c.event)}</span>{due && <Badge variant="brand" dot>Reminder due</Badge>}</span>
                 </button>
                 <span className="line-clamp-2 text-xs text-gray-800">{c.intent ? intentShort(c.intent) : 'Not recorded'}</span>
                 <span className={cx('line-clamp-2 text-xs font-medium', vd.rag === 'green' ? 'text-positive' : vd.rag === 'amber' ? 'text-amber-700' : vd.rag === 'red' ? 'text-red-600' : 'text-gray-600')}>{vd.actual}</span>
@@ -292,7 +285,7 @@ function ChangesSection({ st, set }: P) {
 
         {tab === 'auto' && (
           <div className="mt-3">
-            <div className="pb-2 text-[13px] text-gray-500">Past 24 hours. 100 more from the past 4 weeks are under Resolved by engine in Decisions.</div>
+            <div className="pb-2 text-[13px] text-gray-500">Showing changes applied in the past 24 hours.</div>
             <div className={cx('sticky top-0 z-10 grid items-center gap-3 border-b border-gray-100 bg-surface pt-2 pb-2', cols)}>
               <span className="eyebrow pl-1">Event Spike</span>
               <span className="eyebrow text-right">Suggested Push</span>
@@ -357,7 +350,7 @@ function namesFor(pool: { name: string }[], group: DummyGroup) {
 
 const segCols = 'grid w-full grid-cols-[max-content_max-content_max-content_max-content_max-content_max-content_1.25rem] items-center justify-between gap-x-6'
 const patternCols = 'grid grid-cols-[minmax(0,1fr)_5.5rem_4.5rem_15.5rem] items-center gap-x-4'
-type PerfKey = 'segment' | 'revenue' | 'occ' | 'flex' | 'pace' | 'health'
+type PerfKey = 'segment' | 'revenue' | 'occ' | 'flex' | 'pace'
 type Direction = 'up' | 'flat' | 'down'
 
 /** Green when the figure is up, black when it is flat or on track, red when it is down. */
@@ -396,40 +389,103 @@ function moneyGap(thousands: number) {
   return `${sign}£${abs.toFixed(1)}k`
 }
 
-/** Hotels, then site nights, priced under or over the recommended forecast. The rest sit on it. */
+/** Share of hotels under, in line with, or over the base rate. Under and over are each capped at 20 for the bar. */
+function healthShare(segment: string, period: string, salt: string) {
+  const h = Math.abs(hash(`${segment}|ph|${period || 'd10'}|${salt}`))
+  const under = 4 + (h % 14)
+  const over = 2 + (Math.floor(h / 17) % 12)
+  return { under, over, inline: 100 - under - over }
+}
+
 function pricingHealth(segment: string, period: string) {
-  const h = Math.abs(hash(`${segment}|ph|${period || 'd10'}`))
-  const share = (salt: number) => ({ under: 6 + ((h + salt) % 11), over: 2 + (Math.floor((h + salt) / 13) % 10) })
-  return { hotels: share(0), nights: share(5) }
+  return { mw: healthShare(segment, period, 'mw'), we: healthShare(segment, period, 'we') }
 }
 
-function healthTone(n: number, kind: 'under' | 'over') {
-  if (n <= 5) return 'text-gray-500'
-  if (n >= 10 || (kind === 'under' && n >= 9)) return 'text-red-600'
-  return 'text-amber-800'
+/** 3.2px per 1%, capped at 20% so the grey middle is not to scale. */
+function endWidth(n: number) {
+  return Math.max(24, Math.round(3.2 * Math.min(n, 20)))
 }
 
-function HealthLine({ under, over, caption }: { under: number; over: number; caption: string }) {
+function HealthBar({ label, full, under, inline, over }: { label: string; full: string; under: number; inline: number; over: number }) {
+  const underSolid = under >= 12
+  const overSolid = over >= 10
+  const tile = 'flex items-center justify-center rounded text-[10.5px] leading-none tabular'
   return (
-    <span className="flex items-center gap-2.5" aria-label={`${caption}: ${under}% underpriced, ${over}% overpriced`}>
-      <span className="relative h-2 w-24 shrink-0 overflow-hidden rounded-full bg-gray-300" aria-hidden>
-        <span className="absolute inset-y-0 left-0 bg-rose-500" style={{ width: `${under}%` }} />
-        <span className="absolute inset-y-0 right-0 bg-amber-800" style={{ width: `${over}%` }} />
-      </span>
-      <span className="whitespace-nowrap text-[12px] leading-4 tabular">
-        <span className={healthTone(under, 'under')}>{under}% under</span>
-        <span className="text-gray-400"> · </span>
-        <span className={healthTone(over, 'over')}>{over}% over</span>
+    <span className="flex items-center gap-1.5" aria-label={`${full}: ${under}% underpriced, ${inline}% in line, ${over}% overpriced`}>
+      <span className="w-5 flex-none text-[10.5px] font-medium text-gray-400">{label}</span>
+      <span className="flex h-4 w-[190px] gap-0.5">
+        <span style={{ width: endWidth(under) }} className={cx(tile, underSolid ? 'bg-[#B3600A] font-bold text-white' : 'bg-[#F3D9BC] font-semibold text-[#7E430A]')}>{under}%</span>
+        <span className={cx(tile, 'min-w-0 flex-1 bg-[#ECEEF1] font-medium text-[#5B6270]')}>{inline}%</span>
+        <span style={{ width: endWidth(over) }} className={cx(tile, overSolid ? 'bg-[#2F62B3] font-bold text-white' : 'bg-[#D3E0F5] font-semibold text-[#1F4C93]')}>{over}%</span>
       </span>
     </span>
   )
 }
 
-function PricingHealth({ hotels, nights }: { hotels: { under: number; over: number }; nights: { under: number; over: number } }) {
+const healthGlossary: [string, string][] = [
+  ['Pricing health', 'The percentage of hotels priced below, in line with or above the base rate.'],
+  ['Under', 'Priced below the base rate.'],
+  ['In line', 'Priced at or close to the base rate.'],
+  ['Over', 'Priced above the base rate.'],
+  ['MW', 'Midweek: Monday to Friday.'],
+  ['WE', 'Weekend: Saturday and Sunday.'],
+]
+
+/** Fixed so the table’s horizontal scroll does not clip it. */
+function HealthTip({ children, className }: { children: ReactNode; className?: string }) {
+  const [pos, setPos] = useState<{ top: number; left: number; above: boolean } | null>(null)
+  const place = (el: HTMLElement) => {
+    const r = el.getBoundingClientRect()
+    setPos({
+      top: r.top > 280 ? r.top - 8 : r.bottom + 8,
+      left: Math.max(12, Math.min(r.left, window.innerWidth - 300)),
+      above: r.top > 280,
+    })
+  }
   return (
-    <span className="flex flex-col gap-1 justify-self-start">
-      <HealthLine caption="Hotels" under={hotels.under} over={hotels.over} />
-      <HealthLine caption="Site nights" under={nights.under} over={nights.over} />
+    <span
+      className={cx('cursor-help', className)}
+      onMouseEnter={(e) => place(e.currentTarget)}
+      onMouseLeave={() => setPos(null)}
+      onFocus={(e) => place(e.currentTarget)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPos(null) }}
+    >
+      {children}
+      {pos && (
+        <span role="tooltip" className="pointer-events-none fixed z-50 w-72 rounded-lg bg-ink px-3 py-2.5 text-white shadow-lg" style={{ left: pos.left, top: pos.top, transform: pos.above ? 'translateY(-100%)' : undefined }}>
+          {healthGlossary.map(([term, meaning]) => (
+            <span key={term} className="mt-2 block first:mt-0">
+              <span className="block text-[12px] font-semibold leading-4">{term}</span>
+              <span className="block text-[11.5px] leading-snug text-white/75">{meaning}</span>
+            </span>
+          ))}
+        </span>
+      )}
+    </span>
+  )
+}
+
+function PricingHealth({ mw, we }: { mw: { under: number; inline: number; over: number }; we: { under: number; inline: number; over: number } }) {
+  return (
+    <span className="flex flex-col gap-[3px] justify-self-end py-0.5">
+      <HealthBar label="MW" full="Midweek" {...mw} />
+      <HealthBar label="WE" full="Weekend" {...we} />
+    </span>
+  )
+}
+
+function HealthKey() {
+  const item = (swatch: string, text: string, label: string) => (
+    <span className={cx('inline-flex items-center gap-1 text-[10px] font-semibold tracking-[0.06em] uppercase', text)}>
+      <span className={cx('size-2 rounded-[2px]', swatch)} aria-hidden />
+      {label}
+    </span>
+  )
+  return (
+    <span className="inline-flex items-center gap-2" aria-label="Underpriced, in line with the base rate, overpriced">
+      {item('bg-[#B3600A]', 'text-[#B3600A]', 'Under')}
+      {item('bg-[#C5CAD3]', 'text-[#5B6270]', 'In line')}
+      {item('bg-[#2F62B3]', 'text-[#2F62B3]', 'Over')}
     </span>
   )
 }
@@ -476,7 +532,7 @@ function PerfSort({ k, label, hint, sort, onSort, className, icon }: { k: PerfKe
   const active = sort.k === k
   const Icon = !active ? ArrowUpDown : sort.dir === 1 ? ArrowUp : ArrowDown
   return (
-    <button type="button" title={hint} onClick={() => onSort(k)} className={cx('group eyebrow inline-flex items-center whitespace-nowrap hover:text-gray-900', className, active && '!text-gray-900')}>
+    <button type="button" title={hint} onClick={() => onSort(k)} className={cx('group eyebrow inline-flex cursor-pointer items-center whitespace-nowrap hover:text-gray-900', className, active && '!text-gray-900')}>
       <span>{label}</span>
       {icon && <Icon className="ml-1 size-3 flex-none" aria-hidden />}
     </button>
@@ -497,7 +553,7 @@ function PerformanceSection({ st, set }: P) {
     .map((row) => ({ row, m: windowOf(row, period, nights, fcst ? 'fcst' : 'ly') }))
   balanceMix(shownSeg)
   shownSeg.sort((a, b) => {
-      const pick = (item: { row: SegmentRow; m: ReturnType<typeof windowOf> }) => (sort.k === 'segment' ? item.row.segment : sort.k === 'revenue' ? item.m.revPct : sort.k === 'occ' ? item.m.occGap : sort.k === 'flex' ? item.m.flex : sort.k === 'health' ? item.m.health.hotels.under + item.m.health.hotels.over : item.m.pace)
+      const pick = (item: { row: SegmentRow; m: ReturnType<typeof windowOf> }) => (sort.k === 'segment' ? item.row.segment : sort.k === 'revenue' ? item.m.revPct : sort.k === 'occ' ? item.m.occGap : sort.k === 'flex' ? item.m.flex : item.m.pace)
       const x = pick(a), y = pick(b)
       return (x < y ? -1 : x > y ? 1 : a.row.segment.localeCompare(b.row.segment)) * sort.dir
     })
@@ -512,7 +568,7 @@ function PerformanceSection({ st, set }: P) {
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <span className="eyebrow whitespace-nowrap">Compare with</span>
           <BaselineControl value={st.baseline} onChange={(baseline) => set({ baseline })} />
-          <span className="eyebrow whitespace-nowrap">Planning period</span>
+          <span className="eyebrow ml-4 whitespace-nowrap">Planning period</span>
           <div className="w-64"><PeriodPicker value={period} onChange={setPeriod} /></div>
           <button onClick={explore} className="flex h-9 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-[13px] font-medium text-brand-700 hover:bg-brand-50">View all in Workspace <ArrowRight className="size-4" /></button>
         </div>
@@ -522,11 +578,14 @@ function PerformanceSection({ st, set }: P) {
           <div className={segCols}>
             <div className="col-span-full grid grid-cols-subgrid items-center border-b border-gray-200 pb-2">
               <PerfSort k="segment" label="Location type" sort={sort} onSort={onSort} />
-              <PerfSort k="revenue" label={fcst ? 'Revenue vs Forecast' : 'Revenue vs last year'} icon sort={sort} onSort={onSort} className="justify-self-end" />
-              <PerfSort k="occ" label={fcst ? 'Occupancy vs forecast' : 'Occupancy vs last year'} hint="On the books" icon sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="revenue" label={fcst ? 'Revenue vs Forecast' : 'Revenue vs LY'} icon sort={sort} onSort={onSort} className="justify-self-end" />
+              <PerfSort k="occ" label={fcst ? 'Occupancy vs forecast' : 'Occupancy vs LY'} hint="On the books" icon sort={sort} onSort={onSort} className="justify-self-end" />
               <PerfSort k="flex" label={fcst ? 'Flex Rate vs forecast' : 'Flex Rate vs LY'} icon sort={sort} onSort={onSort} className="justify-self-end" />
               <PerfSort k="pace" label={fcst ? 'Net Pace vs forecast' : 'Net Pace vs LY'} icon sort={sort} onSort={onSort} className="justify-self-end" />
-              <PerfSort k="health" label="Pricing health" icon sort={sort} onSort={onSort} />
+              <HealthTip className="flex items-center justify-end justify-self-end gap-3">
+                <span className="eyebrow">Pricing health</span>
+                <HealthKey />
+              </HealthTip>
               <span />
             </div>
             {shownSeg.length === 0 && <div className="py-8 text-center text-sm text-gray-500">No location types in this portfolio.</div>}
@@ -555,7 +614,7 @@ function PerformanceSection({ st, set }: P) {
                     <LineFigure primary={`${m.otb}%`} secondary={fmtPts(m.occGap)} direction={signedDir(m.occGap)} label={m.occGap > 0 ? 'Ahead' : m.occGap < 0 ? 'Behind' : 'On track'} />
                     <LineFigure primary={fmtPct(m.flex)} direction={signedDir(m.flex)} label={m.flex > 0 ? 'Up' : m.flex < 0 ? 'Down' : 'Flat'} />
                     <LineFigure primary={fmtPts(m.pace)} direction={signedDir(m.pace)} label={m.pace > 0 ? 'Gaining' : m.pace < 0 ? 'Falling' : 'Steady'} />
-                    <PricingHealth hotels={m.health.hotels} nights={m.health.nights} />
+                    <PricingHealth mw={m.health.mw} we={m.health.we} />
                     <ChevronRight className={cx('size-4 justify-self-end text-gray-400 transition-transform', openRow && 'rotate-90')} />
                   </button>
                   {openRow && (conflicts.length > 0 || also) && (

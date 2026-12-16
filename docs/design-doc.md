@@ -1,6 +1,6 @@
 # RMS Visiontype — design notes
 
-These notes describe the prototype and the design decisions made while shaping it. Figures on screen are example data. The story clock is Monday 14 December 2026.
+These notes describe the prototype and the design decisions made while shaping it. In chat this file may be referred to as the design documentation. Figures on screen are example data. The story clock is Monday 14 December 2026.
 
 ## What the prototype is
 
@@ -82,18 +82,27 @@ The Performance heading, **Compare with**, the planning period, and **View all i
 The table is one card. With Last year selected, the columns run left to right:
 
 1. Location type
-2. Revenue vs last year
-3. Occupancy vs last year
+2. Revenue vs LY
+3. Occupancy vs LY
 4. Flex Rate vs LY
 5. Net Pace vs LY
 6. Pricing health
 7. The row chevron
 
-Forecast retitles those four metric columns to Revenue vs Forecast, Occupancy vs forecast, Flex Rate vs forecast, and Net Pace vs forecast, and the numbers are the gap to the forecast. Pricing health does not change. The Metrics cards on the same screen follow the same choice. RevPAR index stays versus the market.
+The comparison columns say **LY**, not "last year", so the headings stay narrow and Pricing health has room for its bars. Forecast retitles those four metric columns to Revenue vs Forecast, Occupancy vs forecast, Flex Rate vs forecast, and Net Pace vs forecast, and the numbers are the gap to the forecast. Pricing health does not change with the comparison. The Metrics cards on the same screen follow the same choice, and those cards can still say "last year" in full. RevPAR index stays versus the market.
 
-Pricing health is the last column before the chevron. Its heading stays left-aligned. The four metric headings stay right-aligned with their numbers. Free space is still shared evenly across the row, which is the spacing that was already working.
+Pricing health is the last column before the chevron. Its heading and bars are right-aligned, like the numbers in the metric columns, with a small key on the same line: brown **Under**, grey **In line**, blue **Over**. The four metric headings stay right-aligned with their numbers. Free space is still shared evenly across the row.
 
-Pricing health is two bars in each row, hotels then site nights, with no visible captions. The grey track has a rose cap for the share priced under the recommended forecast and an amber cap for the share priced over. The words take their colour from the size of the share: quiet grey when it is small, amber when it is worth a look, red when it is large. Only the delta on the metric columns is coloured. The main figure stays the default text colour. Positive is green, negative is red, flat is black.
+Each location type has two bars, **MW** (midweek) and **WE** (weekend), with a small gap between them. Each bar is three tiles with a hairline of the card's white between them. The percentages are shares of hotels compared with the base rate. A solid tile means the share is outside tolerance: 12% or more underpriced (`#B3600A`, white text), or 10% or more overpriced (`#2F62B3`, white text). Inside tolerance the under tile is pale apricot (`#F3D9BC`) and the over tile is pale blue (`#D3E0F5`). The middle tile is light grey (`#ECEEF1`). Each end is 3.2px per 1%, capped at 20%, so the grey middle is not to scale.
+
+Other ways of explaining the bar were considered:
+
+- **1D · Key bar.** The clearest. The key has the same shape, colours, and position as the bars beneath it, so people read the first bar and the rest follow. It also uses "Underpriced" and "Overpriced", which make sense on their own, where "Under" and "Over" invite "under what?" again.
+- **1C · Labels per row.** The most explicit, since every row explains itself. The cost is noise: the same three words repeated on every row, and about 12px more height per row. It is a good first release, and the labels could be dropped once people have learned the chart.
+- **1A · Key in the heading.** Compact, but the key is small and some distance from the bars, so the eye has to jump. It may also wrap if the column is narrow, and "Under" and "Over" bring back the referent problem. This is the key the table uses now, kept short so the bars themselves can carry the percentages.
+- **1B · Tooltip.** On its own it stays hidden until someone hovers, and it does not work on touch screens, so the key stays visible. The note opens from the Pricing health column heading only, not from each row. It says Pricing health is the percentage of hotels priced below, in line with, or above the base rate. Under is priced below the base rate. In line is priced at or close to the base rate. Over is priced above the base rate. MW is midweek, Monday to Friday. WE is weekend, Saturday and Sunday.
+
+Only the delta on the metric columns is coloured. The main figure stays the default text colour. Positive is green, negative is red, flat is black.
 
 The example mix across those deltas is about 45% behind, 5% flat, and 50% ahead, so the table does not read as uniformly healthy.
 

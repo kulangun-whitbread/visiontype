@@ -1,5 +1,5 @@
 import { Mail, X } from 'lucide-react'
-import type { AppState, SetState } from '../data'
+import { plainEvent, type AppState, type SetState } from '../data'
 import { objectives, openHours, portfolioOf, ruleText, teams, tradingDirector, WEMBLEY } from '../flow'
 import { Button, cx } from './ui'
 import { CodeChip } from '../screens/Estate'
@@ -38,7 +38,7 @@ export default function Email({ st, set }: { st: AppState; set: SetState }) {
                 <div className="grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_90px_minmax(0,1fr)] gap-3 bg-gray-50 px-4 py-2 eyebrow"><span>Decision</span><span>Change</span><span>Waiting</span><span>Suggested by</span></div>
                 {pending.map((c) => (
                   <div key={c.id} className={cx('grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_90px_minmax(0,1fr)] items-center gap-3 border-t border-gray-100 px-4 py-2.5 text-[13px]', c.id === WEMBLEY && 'bg-brand-50/50')}>
-                    <span className="min-w-0"><b className="block truncate font-semibold text-gray-900">{c.hotel}</b><span className="block truncate text-xs text-gray-500">{c.intent ? `${objectives[c.intent.objective].label} · ` : ''}{c.event}</span></span>
+                    <span className="min-w-0"><b className="block truncate font-semibold text-gray-900">{c.hotel}</b><span className="block truncate text-xs text-gray-500">{c.intent ? `${objectives[c.intent.objective].label} · ` : ''}{plainEvent(c.event)}</span></span>
                     <span className="flex items-center gap-1"><CodeChip code={c.from} />→<CodeChip code={c.to} /><b className="ml-1 font-semibold tabular">+{c.delta}%</b></span>
                     <span className="tabular">{c.id === WEMBLEY ? 'Just now' : `${openHours(c, st.clock)}h`}</span>
                     <span className="truncate">{c.suggestedBy}</span>

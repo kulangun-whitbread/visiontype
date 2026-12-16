@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, ArrowUpDown, Bookmark, Check, CircleCheck, ChevronDown, ChevronRight, Info, Plus, Save, Search, Send, TriangleAlert, X } from 'lucide-react'
-import { codeInfo, codeOrder, codeTone, strategyLabel, type WsFilter, type WsView, type AppState, type Baseline, type Code, type SetState } from '../data'
+import { codeInfo, codeOrder, describeMove, strategyLabel, type WsFilter, type WsView, type AppState, type Baseline, type Code, type SetState } from '../data'
 import { makeIntent, objectives, objKeys, targetText, windows, type ObjKey, approvalNeed, buildChange, clFor, directionFor, estateHotels, hotelByName, scopeOf, scopeLevels, countries, areaEvents, cityOf, roomTypes, rateTypes, channels, roomRows, rateRows, rateFor, teams, hash, type EstateHotel, inPortfolio, portfolioOf, projected, recommendedFor, routeSubmitted, scenariosFor, tierOf, who, workspaceScenarios, type LogicChange, type Scenario } from '../flow'
 import { Badge, BaselineControl, Button, Card, Sub, cx, inputCls } from '../components/ui'
 import { perfBg, perfIndex } from '../components/charts'
@@ -8,7 +8,7 @@ import OccupancyCurve, { occCurveFor } from '../components/OccupancyCurve'
 import { CodeChip, StrategyTag } from './Estate'
 import { HotelSelection } from './HotelChooser'
 import { InsightsBlock } from '../components/Insights'
-import { checksFor, discountLabel, mixOf, moveRange, resultFor, riskFor, summarise, targetOf, tierRow, type Discount, type Inputs, type HotelResult, type Moves, type Risk } from '../buildModel'
+import { checksFor, discountLabel, mixOf, moveRange, resultFor, riskFor, summarise, type Discount, type Inputs, type HotelResult, type Moves, type Risk } from '../buildModel'
 import { hotelsPricedAboveDemand, scored, segmentOf, segmentInfo, segments as allSegments, tradingFor, fmtPct, fmtPts, fmtRev, type Lens } from '../insights'
 import PeriodPicker from '../components/PeriodPicker'
 import { periodIsWeekly, periodLabel, periodRange, periodSeed, periodSlots } from '../period'
@@ -40,7 +40,7 @@ export default function Workspace({ st, set }: P) {
       )}
       {revising && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-200 bg-brand-50/60 px-5 py-3 text-[13px] text-brand-900">
-          Adjusting the pending change for <b className="font-semibold">{revising.hotel}</b>: {revising.from} → {revising.to}, {revising.delta > 0 ? '+' : '−'}{Math.abs(revising.delta)}%. Your option is submitted as version {(revising.version ?? 1) + 1}.
+          Adjusting the pending change for <b className="font-semibold">{revising.hotel}</b>: {describeMove(revising.from, revising.to)}, {revising.delta > 0 ? '+' : '−'}{Math.abs(revising.delta)}%. Your option is submitted as version {(revising.version ?? 1) + 1}.
           <button onClick={() => set({ reviseOf: null, screen: 'approvals', selL: revising.id })} className="ml-auto cursor-pointer font-medium underline">Cancel</button>
         </div>
       )}
@@ -552,10 +552,10 @@ function ScopeView({ st, hotels, filtered, viewName, scope, period, drill, set, 
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">{childName} <span className="font-normal text-gray-500 tabular">{rows.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">
-        <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', cols)}><span>{childName}</span>{rl < 3 && <span className="text-right">Hotels</span>}{heads.map((h) => <span key={h} className="text-right whitespace-nowrap">{h}</span>)}</div>
+        <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', cols)}><span>{rl === 3 ? 'Hotel name' : childName}</span>{rl < 3 && <span className="text-right">Hotels</span>}{heads.map((h) => <span key={h} className="text-right whitespace-nowrap">{h}</span>)}</div>
         {rows.map((r) => ({ ...r, metric: metricOf(r.hs, lens, st.baseline) })).sort((a, b) => a.metric.sort - b.metric.sort).map(({ name, hs, metric }) => (
             <button key={name} onClick={() => (rl < 3 ? drill(scopeOf(hs[0]).slice(0, rl + 1)) : drill(scopeOf(hs[0]), name))} className={cx('grid w-full cursor-pointer items-center gap-3 border-b border-gray-100 py-2.5 text-left text-sm last:border-b-0 hover:bg-gray-50', cols)}>
-              <span className="truncate font-medium text-gray-900">{name}</span>
+              <span className={cx('truncate font-medium', rl === 3 ? 'text-brand-700' : 'text-gray-900')}>{name}</span>
               {rl < 3 && <span className="text-right tabular">{hs.length}</span>}
               <span className={cx('text-right font-semibold tabular', lens === 'occ' ? 'text-gray-900' : metricTone(metric.tone))}>{metric.primary}</span>
               <span className={cx('text-right tabular', lens === 'occ' ? metricTone(metric.tone) : 'text-gray-600')}>{metric.secondary}</span>
@@ -590,12 +590,12 @@ function GroupView({ st, hotels, period, onClear, set, onBuild }: P & { hotels: 
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">Hotels <span className="font-normal text-gray-500 tabular">{hotels.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">
-        <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', groupGrid)}><span>Hotel</span><span>Strategy</span>{heads.map((h) => <span key={h} className="text-right whitespace-nowrap">{h}</span>)}</div>
+        <div className={cx('sticky top-0 z-10 grid gap-3 border-b border-gray-200 bg-surface pb-2 eyebrow', groupGrid)}><span>Hotel name</span><span>Strategy</span>{heads.map((h) => <span key={h} className="text-right whitespace-nowrap">{h}</span>)}</div>
         {[...hotels].sort((a, b) => metricOf([a], lens, st.baseline).sort - metricOf([b], lens, st.baseline).sort).map((h) => {
           const metric = metricOf([h], lens, st.baseline)
           return (
           <button key={h.name} onClick={() => set({ wsHotel: h.name })} className={cx('grid w-full cursor-pointer items-center gap-3 border-b border-gray-100 py-2.5 text-left text-sm last:border-b-0 hover:bg-gray-50', groupGrid)}>
-            <span className="min-w-0 truncate"><span className="font-medium text-gray-900">{h.name}</span><span className="text-gray-500">, {h.region}</span></span>
+            <span className="min-w-0 truncate"><span className="font-medium text-brand-700">{h.name}</span><span className="text-gray-500">, {h.region}</span></span>
             <span><CodeChip code={tierOf(h)} /></span>
             <span className={cx('text-right font-semibold tabular', lens === 'occ' ? 'text-gray-900' : metricTone(metric.tone))}>{metric.primary}</span>
             <span className={cx('text-right tabular', lens === 'occ' ? metricTone(metric.tone) : 'text-gray-600')}>{metric.secondary}</span>
@@ -1080,8 +1080,6 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
   const [to, setTo] = useState('2027-02-07')
   const [days, setDays] = useState<Set<number>>(leverDown ? new Set([0, 1, 2, 3]) : leverUp ? new Set([4, 5, 6]) : presetSoft ? new Set([4, 5, 6]) : new Set([0, 1, 2, 3, 4, 5, 6]))
   const amount = 0
-  const [moves, setMoves] = useState<Moves>({})
-  const [strategyView, setStrategyView] = useState<'codes' | 'both' | 'direction'>('direction')
   /** Steps added on top of the recommendation. 0 keeps the recommendation. */
   const [stance, setStance] = useState(startStance)
   const [pinned, setPinned] = useState<Moves>(() => {
@@ -1111,7 +1109,7 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
     const steps = Math.max(lo, Math.min(hi, recommendedSteps(m.hotels) + stance))
     return [m.code, steps]
   }))
-  const activeMoves: Moves = strategyView === 'codes' ? moves : { ...shaped, ...pinned }
+  const activeMoves: Moves = { ...shaped, ...pinned }
   const inputs: Inputs = { moves: activeMoves, amount, discount, rooms, channelShare: chans.size / channels.length, dayShare: rangeNights ? nights / rangeNights : 0, avgRate: avgOf }
   const results = hotels.map((h) => resultFor(h, inputs))
   const sum = hotels.length ? summarise(results) : null
@@ -1127,8 +1125,7 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
   const first = hotels[0] ?? first0
   const sign = (n: number) => (n >= 0 ? '+' : '−')
   const money = (n: number) => `${sign(n)}£${Math.abs(n).toFixed(0)}`
-  const moveText = (rs: HotelResult[]) => [...new Set(rs.filter((r) => r.steps !== 0).map((r) => `${r.from} to ${r.to}`))].join(', ')
-  const setMove = (code: Code, v: number) => setMoves({ ...moves, [code]: v })
+  const moveText = (rs: HotelResult[]) => [...new Set(rs.filter((r) => r.steps !== 0).map((r) => describeMove(r.from, r.to)))].join(', ')
 
   const units0: EstateHotel[][] = hotels.length > BATCH ? [...new Set(hotels.map((h) => h.region))].map((r) => hotels.filter((h) => h.region === r)) : hotels.map((h) => [h])
   const submit = () => {
@@ -1147,13 +1144,13 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
       return routeSubmitted({
         id: `rr-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${stamp}`,
         hotel: label, region: h.region, portfolio: h.portfolio,
-        event: channelsChanged && moving === 0 && amount === 0 && discount === 'keep' ? `Close channels: ${channels.filter((c) => !chans.has(c)).join(', ')}` : `Rate update: ${[...rooms].join(', ')} on ${[...rates].join(', ')}${mt ? `, strategy ${mt}` : ''}`,
+        event: channelsChanged && moving === 0 && amount === 0 && discount === 'keep' ? `Close channels: ${channels.filter((c) => !chans.has(c)).join(', ')}` : `Rate update: ${[...rooms].join(', ')} on ${[...rates].join(', ')}${mt ? `, ${mt}` : ''}`,
         dates: `${fmtDate(from)} – ${fmtDate(to)}, ${nights} nights`,
         from: rs[0].from, to: rs[0].to, delta, gbp: gbpU, hrs: 0, status: 'pending', version: 1,
         requested: '10:44, Mon 14 Dec', suggestedBy: me, pmBy: me, pmAt: '10:44, Mon 14 Dec', pmReason: 'Room and rate update',
         signals: [
           ...(u.length > 1 ? [['Hotels', `${u.length} hotels in ${h.region}`] as [string, string]] : []),
-          ['Strategy moves', mt ? [...new Set(rs.filter((r) => Math.abs(r.steps) >= 0.05).map((r) => `${r.from} to ${r.to} (${Number(Math.abs(r.steps).toFixed(1))} ${Number(Math.abs(r.steps).toFixed(1)) === 1 ? 'level' : 'levels'})`))].join(', ') : 'No tier change'],
+          ['Strategy moves', mt ? [...new Set(rs.filter((r) => Math.abs(r.steps) >= 0.05).map((r) => { const n = Number(Math.abs(r.steps).toFixed(1)); return `${describeMove(r.from, r.to)} (${n} ${n === 1 ? 'step' : 'steps'})` }))].join(', ') : 'No strategy change'],
           ['Room types', [...rooms].join(', ')], ['Rate types', [...rates].join(', ')],
           ['Channels', chans.size === channels.length ? 'All channels' : [...chans].join(', ')],
           ...(discount !== 'keep' ? [['Discount model', discountLabel[discount]] as [string, string]] : []),
@@ -1197,14 +1194,6 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
     dayInfo[w].n++
     if (!dayInfo[w].date) dayInfo[w].date = fmtDate(d.toISOString().slice(0, 10))
   }
-  const mixNow = tierRow.map((c) => ({ code: c, n: hotels.filter((h) => tierOf(h) === c).length })).filter((m) => m.n > 0)
-  const mixAfter = tierRow.map((c) => ({ code: c, n: results.filter((r) => r.to === c).length })).filter((m) => m.n > 0)
-  const tierBar = (label: string, segs: { code: Code; n: number }[]) => (
-    <div className="flex items-center gap-3">
-      <span className="w-[4.75rem] flex-none text-xs text-gray-500">{label}</span>
-      <div className="flex h-8 min-w-0 flex-1 gap-0.5">{segs.map((m) => <span key={m.code} title={strategyLabel(m.code)} className={cx('flex min-w-0 items-center justify-center overflow-hidden rounded-md border px-1 text-[11px] font-semibold tabular', codeTone[m.code])} style={{ flex: `${m.n} 1 0` }}><span className="truncate">{strategyLabel(m.code)} {m.n}</span></span>)}</div>
-    </div>
-  )
   const names = (hs: string[]) => hs.length <= 3 ? hs.join(', ') : `${hs.slice(0, 3).join(', ')} and ${hs.length - 3} more`
   const takeOffSale = () => {
     setPullAsk(false)
@@ -1302,59 +1291,20 @@ function RateBuilder({ st, set, revising, scen }: P & { revising?: LogicChange; 
         </div>
 
         <div className="border-t border-gray-100 pt-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-[14px] font-semibold text-gray-900">Strategy setting</div>
-              <div className="mt-0.5 text-xs text-gray-500">Applies to {rooms.size} room {rooms.size === 1 ? 'type' : 'types'} on {chans.size} {chans.size === 1 ? 'channel' : 'channels'}</div>
-            </div>
-            <Segmented quiet items={[['direction', 'A · Slider'], ['codes', 'B · Volume and rate'], ['both', 'C · Both']]} value={strategyView} onChange={(v) => { setStrategyView(v); setPinned({}) }} />
+          <div>
+            <div className="text-[14px] font-semibold text-gray-900">Strategy setting</div>
+            <div className="mt-0.5 text-xs text-gray-500">Applies to {rooms.size} room {rooms.size === 1 ? 'type' : 'types'} on {chans.size} {chans.size === 1 ? 'channel' : 'channels'}</div>
           </div>
-          {hotels.length === 0 ? <p className="mt-2 text-sm text-gray-500">Choose hotels to see the mix of volume and rate.</p> : (
-            <>
-              {strategyView !== 'direction' && <div className="mt-3 flex flex-col gap-1.5">{tierBar('Now', mixNow)}{tierBar('Proposed', mixAfter)}</div>}
-              {strategyView !== 'codes' && (
-                <div className="mt-4">
-                  <div className="flex items-center justify-between gap-3 text-xs text-gray-500">
-                    <span>Less risk</span>
-                    <span className="font-medium text-gray-900">{Math.abs(stance) < 0.05 ? 'Recommended' : stance > 0 ? `More risk · ${stance.toFixed(1)} softer` : `Less risk · ${Math.abs(stance).toFixed(1)} firmer`}</span>
-                    <span className="text-right">More risk</span>
-                  </div>
-                  <input aria-label="How much risk to take versus the recommendation" type="range" min={-2} max={2} step="any" value={stance} onChange={(e) => { setStance(Number(e.target.value)); setPinned({}) }} className="mt-3 w-full accent-[var(--color-brand-600)]" />
-                  <p className="mt-1.5 text-xs text-gray-500">More risk lowers the rate further to lift occupancy. Less risk holds the price higher and leaves occupancy lower.</p>
-                </div>
-              )}
-              {strategyView !== 'direction' && (
-                <>
-                  <div className="mt-4 divide-y divide-gray-100">
-                    {mix.map((m) => {
-                      const st0 = activeMoves[m.code] ?? 0
-                      const cur = tierRow.indexOf(m.code)
-                      const target = targetOf(m.code, st0)
-                      return (
-                        <div key={m.code} className="grid grid-cols-[150px_minmax(0,1fr)] items-start gap-3 py-2.5">
-                          <div className="flex items-center gap-2.5 pt-0.5">
-                            <CodeChip code={m.code} />
-                            <div className="text-[13px] leading-tight"><b className="font-semibold text-gray-900 tabular">{m.hotels.length} {m.hotels.length === 1 ? 'hotel' : 'hotels'}</b><div className="text-xs text-gray-500">{Math.abs(st0) < 0.05 ? 'No change' : `Moves ${Number(Math.abs(st0).toFixed(1))} ${Number(Math.abs(st0).toFixed(1)) === 1 ? 'tier' : 'tiers'}`}</div></div>
-                          </div>
-                          <div role="radiogroup" aria-label={`New setting for ${strategyLabel(m.code)} hotels`} className="grid grid-cols-6 gap-1.5">
-                            {tierRow.map((t, i) => (
-                              <div key={t} className="flex flex-col items-center gap-1">
-                                <button type="button" role="radio" aria-checked={t === target} aria-label={i === cur ? `${strategyLabel(t)}, current setting` : `Move ${strategyLabel(m.code)} hotels to ${strategyLabel(t)}`} onClick={() => strategyView === 'codes' ? setMove(m.code, i - cur) : setPinned({ ...pinned, [m.code]: i - cur })} className={cx('flex h-9 w-full cursor-pointer items-center justify-center rounded-lg border px-0.5 text-center text-[10px] leading-tight font-medium transition-colors', t === target ? codeTone[t] + ' font-semibold' : 'border-gray-200 bg-surface text-gray-600 hover:bg-gray-50', i === cur && t !== target && 'border-dashed border-gray-500')}><span className="line-clamp-2">{strategyLabel(t)}</span></button>
-                                <span className={cx('text-[11px] text-gray-500', i !== cur && 'invisible')} aria-hidden={i !== cur}>Now</span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                  <div className="grid grid-cols-[150px_minmax(0,1fr)] gap-3">
-                    <span />
-                    <div className="flex items-center justify-between gap-3 text-xs text-gray-500"><span>← Higher rates, lower occupancy</span><span className="text-right">Lower rates, higher occupancy →</span></div>
-                  </div>
-                </>
-              )}
-            </>
+          {hotels.length === 0 ? <p className="mt-2 text-sm text-gray-500">Choose hotels to set how much risk to take.</p> : (
+            <div className="mt-4">
+              <div className="flex items-center justify-between gap-3 text-xs text-gray-500">
+                <span>Less risk</span>
+                <span className="font-medium text-gray-900">{Math.abs(stance) < 0.05 ? 'Recommended' : stance > 0 ? `More risk · ${stance.toFixed(1)} softer` : `Less risk · ${Math.abs(stance).toFixed(1)} firmer`}</span>
+                <span className="text-right">More risk</span>
+              </div>
+              <input aria-label="How much risk to take versus the recommendation" type="range" min={-2} max={2} step="any" value={stance} onChange={(e) => { setStance(Number(e.target.value)); setPinned({}) }} className="mt-3 w-full accent-[var(--color-brand-600)]" />
+              <p className="mt-1.5 text-xs text-gray-500">More risk pushes volume: it lowers the rate further to lift occupancy. Less risk pushes rate: it holds the price higher and leaves occupancy lower.</p>
+            </div>
           )}
         </div>
 

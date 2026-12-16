@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
-import { ArrowRight, Check, Search, X, CircleCheck, Download, Loader2, Radio, ThumbsDown, ThumbsUp, TriangleAlert, Undo2 } from 'lucide-react'
-import { strategyLabel, type AppState, type SetState } from '../data'
-import { awaitingText, ABERDEEN, intentShort, objectives, approvalNeed, clFor, effStatus, inPortfolio, pmFor, who, WEMBLEY, type Clock, type LogicChange } from '../flow'
+import { useState } from 'react'
+import { ArrowRight, Check, ChevronDown, Search, X, CircleCheck, Download, Radio, ThumbsDown, ThumbsUp, TriangleAlert, Undo2 } from 'lucide-react'
+import { codeOrder, plainEvent, strategyLabel, type AppState, type SetState } from '../data'
+import { awaitingText, ABERDEEN, approvalNeed, clFor, effStatus, estateHotels, hash, inPortfolio, intentShort, openHours, pmFor, who, WEMBLEY, type Clock, type LogicChange, type Thresholds } from '../flow'
 import { Badge, Button, Card, Pill, Sub, cx } from '../components/ui'
 import { Columns } from '../components/charts'
 import StatusMenu from '../components/StatusMenu'
@@ -69,7 +69,7 @@ function StatusOutcome({ st, set }: P) {
   const status = st.rfilter === 'tracked' ? 'all' : st.rfilter
   const dated = list.filter((c) => periodMatchesLabel(period, c.dates))
   const count = (k: AppState['rfilter']) => dated.filter((c) => groups[k](c) && (!trackedOnly || groups.tracked(c))).length
-  const shown = dated.filter((c) => groups[status](c) && (!trackedOnly || groups.tracked(c)) && (!q || `${c.hotel} ${c.event}`.toLowerCase().includes(q.toLowerCase())))
+  const shown = dated.filter((c) => groups[status](c) && (!trackedOnly || groups.tracked(c)) && (!q || `${c.hotel} ${plainEvent(c.event)}`.toLowerCase().includes(q.toLowerCase())))
   const sel = shown.find((c) => c.id === st.selR) || shown[0]
 
   return (
@@ -110,7 +110,7 @@ function StatusOutcome({ st, set }: P) {
                   <span className="truncate text-[13px] font-semibold text-gray-900">{c.hotel}</span>
                   {st.tracked[c.id] != null && <Radio className="size-3.5 flex-none text-sky-600" />}
                 </div>
-                <div className="mt-0.5 truncate text-xs text-gray-500">{c.event}</div>
+                <div className="mt-0.5 truncate text-xs text-gray-500">{plainEvent(c.event)}</div>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge variant={statusTone(c)} dot>{statusLabel(c, st.persona)}</Badge>
                   {c.status === 'live' && vd.v !== 'Too early' && <Badge variant={verdictTone[vd.v]}>{vd.v}</Badge>}
@@ -136,7 +136,7 @@ function Detail({ c, st, set }: P & { c: LogicChange }) {
   const notify = (m: string) => { setToast(m); window.setTimeout(() => setToast(''), 3000) }
   const withdraw = () => { set({ lchanges: st.lchanges.map((x) => (x.id === c.id ? { ...x, status: 'returned', returnReason: `Cancelled by ${me}` } : x)) }); notify('Request cancelled and returned to draft') }
   const model = () => set({ screen: 'workspace', wsMode: 'compare', wsHotel: c.hotel, reviseOf: null, wsReturn: { screen: 'changes', selR: c.id } })
-  const stop = () => { const n = { ...st.tracked }; delete n[c.id]; set({ tracked: n }); notify('Stopped tracking') }
+  const conf = c.id === WEMBLEY ? 84 : Math.max(66, Math.min(88, 82 - Math.floor(Math.abs(c.delta) / 3) + (Math.abs(hash(c.id)) % 5)))
 
   const download = () => {
     const rows = [['When', 'Event'], ...timelineItems(c).map(([w, e]) => [w, e])]
@@ -151,69 +151,96 @@ function Detail({ c, st, set }: P & { c: LogicChange }) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       {toast && <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-[13px] font-medium text-emerald-800"><Check className="size-4" />{toast}</div>}
-      <Card className="p-6">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[13px] text-gray-500">
-              <Badge variant={statusTone(c)} dot>{statusLabel(c, st.persona)}</Badge>
-              {!!c.version && c.version > 1 && <Badge variant="info">Version {c.version}</Badge>}
-              <span className="font-medium text-gray-800">{c.hotel}, {c.region}</span>
-              <span className="text-gray-300">·</span>
-              <span>{c.dates}</span>
+      <Card className="divide-y divide-gray-200">
+        <section className="p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2 text-[13px] text-gray-500">
+                <Badge variant={statusTone(c)} dot>{statusLabel(c, st.persona)}</Badge>
+                {!!c.version && c.version > 1 && <Badge variant="info">Version {c.version}</Badge>}
+                <span className="font-medium text-gray-800">{c.hotel}, {c.region}</span>
+                <span className="text-gray-300">·</span>
+                <span>{c.dates}</span>
+              </div>
+              <h2 className="mt-3 text-[22px] leading-snug font-semibold tracking-tight text-gray-900">{plainEvent(c.event)}</h2>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-900"><StrategyTag code={c.from} /><span className="text-gray-400">→</span><StrategyTag code={c.to} /><b className="ml-2 font-semibold tabular">{c.delta > 0 ? '+' : c.delta < 0 ? '−' : ''}{Math.abs(c.delta)}%</b></div>
             </div>
-            <h2 className="mt-3 text-[22px] leading-snug font-semibold tracking-tight text-gray-900">{c.event}</h2>
-            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-gray-900"><StrategyTag code={c.from} /><span className="text-gray-400">→</span><StrategyTag code={c.to} /><b className="ml-2 font-semibold tabular">{c.delta > 0 ? '+' : c.delta < 0 ? '−' : ''}{Math.abs(c.delta)}%</b></div>
+            <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+              {canWithdraw && <Button variant="outline" size="sm" icon={<Undo2 />} onClick={withdraw}>Cancel request</Button>}
+              <TrackControl c={c} st={st} set={set} notify={notify} inline />
+              <Button variant="ghost" size="sm" icon={<Download />} onClick={download}>Audit trail</Button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            {canWithdraw && <Button variant="outline" size="sm" icon={<Undo2 />} onClick={withdraw}>Cancel request</Button>}
-            <Button variant="ghost" size="sm" icon={<Download />} onClick={download}>Audit trail</Button>
+          {(c.status === 'returned' || c.status === 'rejected') && <div className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-[13px] text-gray-700">{c.returnReason || 'Rejected'}. The creator has been notified.</div>}
+          {c.status === 'live' && <div className="mt-4 flex items-center gap-2 text-[13px] text-emerald-800"><CircleCheck className="size-4" />Confirmed live in RMS and Opera · {c.liveAt}</div>}
+        </section>
+
+        <section className="px-6 py-5">
+          <LiveTrack c={c} hrs={openHours(c, st.clock)} />
+        </section>
+
+        {c.intent && (
+          <section className="px-6 py-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-[15px] font-semibold text-gray-900">Intent vs result</h3>
+              <Badge variant={verdictTone[vd.v]} dot>{vd.v}</Badge>
+            </div>
+            <div className="mt-4 grid grid-cols-1 divide-y divide-gray-200 md:grid-cols-3 md:divide-x md:divide-y-0">
+              <div className="py-3 md:py-0 md:pr-5">
+                <Sub>Intended</Sub>
+                <div className="mt-1 text-[13.5px] font-medium text-gray-900">{intentShort(c.intent)}</div>
+                {c.intent.guardrail !== 'None' && <div className="mt-1 text-[13px] text-gray-700">Guardrail: {c.intent.guardrail.charAt(0).toLowerCase() + c.intent.guardrail.slice(1)}</div>}
+              </div>
+              <div className="py-3 md:px-5 md:py-0">
+                <Sub>Result so far</Sub>
+                <div className="mt-1 text-[13.5px] font-medium text-gray-900">{vd.result}</div>
+              </div>
+              <div className="py-3 md:py-0 md:pl-5">
+                <Sub>Recommended vs actioned</Sub>
+                <div className="mt-1 text-[13.5px] font-medium text-gray-900">{c.version && c.version > 1 ? `Engine recommended a different option; actioned version ${c.version} (${strategyLabel(c.to)})` : `Actioned as recommended (${strategyLabel(c.to)})`}</div>
+              </div>
+            </div>
+            {c.status === 'live' && <RightDecision key={c.id} id={c.id} st={st} set={set} />}
+            {review && (
+              <div className={cx('mt-4 flex flex-wrap items-center gap-3 rounded-xl border p-4 text-[13px]', vd.rag === 'red' ? 'border-red-200 bg-red-50/60 text-red-900' : 'border-amber-200 bg-amber-50/60 text-amber-900')}>
+                <TriangleAlert className={cx('size-4 flex-none', vd.rag === 'red' ? 'text-red-600' : 'text-amber-600')} />
+                <span className="flex-1"><b className="font-semibold">Underperforming against intent.</b> A strategy review was created automatically for {review.owner} ({review.created.split(' · ')[1]}).</span>
+                <Button size="sm" onClick={model} iconRight={<ArrowRight />}>Adjust strategy</Button>
+              </div>
+            )}
+          </section>
+        )}
+
+        {outcome && (
+          <section className="px-6 py-5">
+            <Outcome o={outcome} />
+          </section>
+        )}
+
+        <section className="px-6 py-5">
+          <h3 className="text-[15px] font-semibold text-gray-900">History</h3>
+          <ProgressHistory c={c} conf={conf} thresholds={st.thresholds} />
+        </section>
+
+        <details className="group px-6">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-4 text-[15px] font-semibold text-gray-900 [&::-webkit-details-marker]:hidden">
+            What influenced this change
+            <ChevronDown className="size-4 flex-none text-gray-500 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="pb-5">
+            {c.rule && <p className="pb-2 text-[13px] text-gray-600">Applied by rule: {c.rule}</p>}
+            <ul>
+              {influenceRows(c, conf).map(([name, value], i) => (
+                <li key={`${name}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-4 border-t border-gray-100 py-2.5 text-[13px] first:border-t-0">
+                  <span className="font-medium text-gray-900">{name}</span>
+                  <span className="text-right text-gray-600">{value}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-gray-500">Snapshot from {c.requested}. These figures do not change after the decision.</p>
           </div>
-        </div>
-        <Steps c={c} />
-        {(c.status === 'returned' || c.status === 'rejected') && <div className="mt-4 rounded-lg bg-gray-50 px-4 py-3 text-[13px] text-gray-700">{c.returnReason || 'Rejected'}. The creator has been notified.</div>}
-        {c.status === 'live' && <div className="mt-4 flex items-center gap-2 text-[13px] text-emerald-800"><CircleCheck className="size-4" />Confirmed live in RMS and Opera · {c.liveAt}</div>}
+        </details>
       </Card>
-
-      {c.intent && (
-        <Card className="p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h3 className="text-[17px] font-semibold text-gray-900">Intent vs result</h3>
-              <div className="mt-0.5 text-[13px] text-gray-500">{objectives[c.intent.objective].label}</div>
-            </div>
-            <Badge variant={verdictTone[vd.v]} dot>{vd.v}</Badge>
-          </div>
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-            <Box label="Intended">
-              <b className="font-semibold">{intentShort(c.intent)}</b>
-              {c.intent.guardrail !== 'None' && <div className="mt-1 text-[13px] font-normal text-gray-700">Guardrail: {c.intent.guardrail.charAt(0).toLowerCase() + c.intent.guardrail.slice(1)}</div>}
-              <div className="mt-1 text-xs font-normal text-gray-500">vs {c.intent.baseline.toLowerCase()} · {c.intent.window}</div>
-            </Box>
-            <Box label="Result so far"><span className="flex items-start gap-2"><span className={cx('mt-1.5 size-2.5 flex-none rounded-full', ragDot[vd.rag])} />{vd.result}</span></Box>
-            <Box label="Recommended vs actioned">{c.version && c.version > 1 ? `Engine recommended a different option; actioned version ${c.version} (${strategyLabel(c.to)})` : `Actioned as recommended (${strategyLabel(c.to)})`}</Box>
-          </div>
-          {c.status === 'live' && (
-            <RightDecision key={c.id} id={c.id} st={st} set={set} />
-          )}
-          {review && (
-            <div className={cx('mt-4 flex flex-wrap items-center gap-3 rounded-xl border p-4 text-[13px]', vd.rag === 'red' ? 'border-red-200 bg-red-50/60 text-red-900' : 'border-amber-200 bg-amber-50/60 text-amber-900')}>
-              <TriangleAlert className={cx('size-4 flex-none', vd.rag === 'red' ? 'text-red-600' : 'text-amber-600')} />
-              <span className="flex-1"><b className="font-semibold">Underperforming against intent.</b> A strategy review was created automatically for {review.owner} ({review.created.split(' · ')[1]}).</span>
-              <Button size="sm" onClick={model} iconRight={<ArrowRight />}>Adjust strategy</Button>
-            </div>
-          )}
-        </Card>
-      )}
-
-      {outcome && <Outcome o={outcome} onStop={stop} tracked={st.tracked[c.id] != null} />}
-
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
-        <Card className="p-5">
-          <div className="text-[15px] font-semibold text-gray-900">History</div>
-          <Timeline c={c} />
-        </Card>
-        <TrackControl c={c} st={st} set={set} notify={notify} />
-      </div>
     </div>
   )
 }
@@ -243,32 +270,187 @@ function RightDecision({ id, st, set }: P & { id: string }) {
   )
 }
 
-function Box({ label, children }: { label: string; children: ReactNode }) {
-  return <div className="rounded-xl border border-gray-200 p-4"><Sub>{label}</Sub><div className="mt-1 text-[13.5px] font-medium text-gray-900">{children}</div></div>
+const STORY_TODAY = Date.UTC(2026, 11, 14)
+const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+const WDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+
+function parseStay(label: string): { start: number; end: number } | null {
+  const found = [...label.matchAll(/(\d{1,2})(?:\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec))?/g)]
+  if (!found.length || /next/i.test(label)) return null
+  const lastMon = found[found.length - 1][2] ?? found.find((m) => m[2])?.[2]
+  if (!lastMon) return null
+  const firstMon = found[0][2] ?? lastMon
+  const sm = MONS.indexOf(firstMon)
+  const em = MONS.indexOf(lastMon)
+  const start = Date.UTC(2026, sm, Number(found[0][1]))
+  const end = Date.UTC(em < sm ? 2027 : 2026, em, Number(found[found.length - 1][1]))
+  return end >= start ? { start, end } : null
 }
 
-function Steps({ c }: { c: LogicChange }) {
-  const needCl = c.status === 'pending_cl' || !!c.clBy || approvalNeed(c, { pm: 10, cl: 15, pmGbp: 12, clGbp: 20 }) !== 'none'
-  const closed = c.status === 'returned' || c.status === 'rejected'
+function parseRequested(text: string): number | null {
+  const m = text.match(/(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/)
+  return m ? Date.UTC(2026, MONS.indexOf(m[2]), Number(m[1])) : null
+}
+
+function fmtUtc(t: number) {
+  const d = new Date(t)
+  return `${WDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONS[d.getUTCMonth()]}`
+}
+
+/** Requested, today, and the live window on one track. Today is the story clock, Monday 14 Dec 2026. */
+function LiveTrack({ c, hrs }: { c: LogicChange; hrs: number }) {
+  const stay = parseStay(c.dates)
+  const requested = parseRequested(c.requested) ?? STORY_TODAY
+  const from = Math.min(requested, STORY_TODAY, stay?.start ?? STORY_TODAY)
+  const to = Math.max(STORY_TODAY, stay?.end ?? STORY_TODAY, requested)
+  const span = Math.max(to - from, 864e5)
+  const pct = (t: number) => Math.min(100, Math.max(0, ((t - from) / span) * 100))
+  const days: number[] = []
+  if ((to - from) / 864e5 <= 8) for (let t = from; t <= to; t += 864e5) days.push(t)
   const live = c.status === 'live'
-  const steps: { l: string; who: string; state: 'done' | 'now' | 'todo' | 'skip' }[] = [
-    { l: 'Suggested', who: `${c.suggestedBy || 'System'} · ${c.requested}`, state: 'done' },
-    { l: 'Pricing manager', who: c.pmBy ? `${c.pmBy} · ${c.pmAt}` : `Next: ${pmFor(c)}`, state: c.pmBy ? 'done' : c.status === 'pending' ? 'now' : 'todo' },
-    { l: 'Commercial lead', who: !needCl ? 'Not required' : c.clBy ? `${c.clBy} · ${c.clAt}` : `Next: ${clFor(c)}`, state: !needCl ? 'skip' : c.clBy ? 'done' : c.status === 'pending_cl' ? 'now' : 'todo' },
-    { l: 'Being processed', who: c.status === 'processing' ? 'In progress' : live ? 'Done' : '', state: live ? 'done' : c.status === 'processing' ? 'now' : 'todo' },
-    { l: 'Live', who: c.liveAt || '', state: live ? 'done' : 'todo' },
-  ]
-  if (closed) steps.forEach((s, i) => { if (i > 0 && s.state === 'now') s.state = 'todo' })
+  const wait = hrs < 48 ? `${hrs} hour${hrs === 1 ? '' : 's'}` : `${Math.round(hrs / 24)} day${Math.round(hrs / 24) === 1 ? '' : 's'}`
+  const line = live
+    ? `Live since ${c.liveAt}.`
+    : c.status === 'processing'
+      ? `Being processed.${stay ? ` Due in the live window from ${fmtUtc(stay.start)}.` : ''}`
+      : c.status === 'returned' || c.status === 'rejected'
+        ? (c.returnReason || 'Returned.')
+        : `Waiting ${wait}.${stay ? ` Must be live by ${fmtUtc(stay.start)}.` : ''}`
+  const sameDay = Math.abs(requested - STORY_TODAY) < 864e5
   return (
-    <ol className="mt-6 grid grid-cols-5 gap-2">
-      {steps.map((s) => (
-        <li key={s.l} className="min-w-0">
-          <div className={cx('h-1.5 rounded-full', s.state === 'done' ? 'bg-brand-600' : s.state === 'now' ? 'bg-amber-400' : s.state === 'skip' ? 'bg-gray-100' : 'bg-gray-200')} />
-          <div className={cx('mt-2 flex items-center gap-1.5 text-[13px] font-semibold', s.state === 'todo' || s.state === 'skip' ? 'text-gray-400' : 'text-gray-900')}>
-            {s.state === 'now' && s.l === 'Being processed' ? <Loader2 className="size-3.5 animate-spin text-brand-600" /> : s.state === 'done' ? <Check className="size-3.5 text-brand-600" /> : null}
-            {s.l}
+    <div>
+      <p className="text-[13px] text-gray-700">{line}</p>
+      <div className="relative mt-4 h-2 rounded-full bg-gray-200">
+        {stay && <span className="absolute inset-y-0 rounded-full bg-brand-200" style={{ left: `${pct(stay.start)}%`, width: `${Math.max(pct(stay.end) - pct(stay.start), 6)}%` }} />}
+        {!live && pct(STORY_TODAY) > 0 && <span className="absolute inset-y-0 left-0 rounded-full bg-amber-400" style={{ width: `${pct(STORY_TODAY)}%` }} />}
+        <span className="absolute top-1/2 h-4 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-gray-900" style={{ left: `${pct(STORY_TODAY)}%` }} />
+      </div>
+      <div className="relative mt-2 h-4 text-[11px] text-gray-500">
+        {!sameDay && <span className="absolute left-0">Requested</span>}
+        <span className={cx('absolute font-medium text-gray-900', pct(STORY_TODAY) > 12 && '-translate-x-1/2')} style={{ left: pct(STORY_TODAY) > 12 ? `${pct(STORY_TODAY)}%` : 0 }}>{sameDay ? 'Requested · today' : 'Today'}</span>
+        {stay && <span className="absolute right-0">Live window</span>}
+      </div>
+      {days.length > 1 && (
+        <div className="mt-1 flex justify-between text-[11px] text-gray-400 tabular">
+          {days.map((t) => {
+            const d = new Date(t)
+            return <span key={t} className={t === STORY_TODAY ? 'font-medium text-gray-900' : undefined}>{WDAYS[d.getUTCDay()]} {d.getUTCDate()}</span>
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+type HistStep = { when: string; state: 'done' | 'now' | 'todo'; title: string; detail?: string }
+
+function ratePair(c: LogicChange, arr?: number): [number, number] {
+  const base = arr ?? 120
+  const fi = codeOrder.indexOf(c.from)
+  const ti = codeOrder.indexOf(c.to)
+  const step = fi < 0 || ti < 0 || ti === fi || c.to === 'OFF' ? 0 : c.delta / 100 / (ti - fi)
+  const price = (i: number) => Math.round(base * (1 + (i - fi) * step))
+  return [fi < 0 ? base : price(fi), c.to === 'OFF' || ti < 0 ? base : price(ti)]
+}
+
+function influenceRows(c: LogicChange, conf: number): [string, string][] {
+  const hotel = estateHotels.find((h) => h.name === c.hotel)
+  const [fromP, toP] = ratePair(c, hotel?.arr)
+  const sign = c.delta > 0 ? '+' : c.delta < 0 ? '−' : ''
+  const origin = c.suggestedBy && c.suggestedBy !== 'System' ? `Suggested by ${c.suggestedBy}` : 'System recommendation'
+  const rows: [string, string][] = [['Origin', `${origin}, ${conf}% model confidence`]]
+  if (hotel) {
+    const ahead = c.id === WEMBLEY ? 4 : (Math.abs(hash(c.id)) % 4) + 3
+    const up = c.delta >= 0
+    const base = up ? hotel.occ - ahead : hotel.occ + ahead
+    rows.push(['On the books', `${hotel.occ}%, ${ahead} pts ${up ? 'above' : 'below'} the ${base}% forecast`])
+  }
+  for (const [name, value] of c.signals) rows.push([name, value])
+  const median = c.id === WEMBLEY ? 178 : Math.round((hotel?.arr ?? fromP) / (1 + (hotel?.premium ?? 0) / 100))
+  const gap = fromP - median
+  if (gap !== 0) rows.push(['Rate vs median', `£${Math.abs(gap)} ${gap < 0 ? 'below' : 'above'} the £${median} median`])
+  rows.push(['Average rate', `£${fromP} → £${toP} (${sign}${Math.abs(c.delta)}%)`])
+  if (c.impact?.profpar) rows.push(['Expected revenue', c.impact.profpar])
+  return rows
+}
+
+/** The full path, including steps that have not happened yet. */
+function historySteps(c: LogicChange, conf: number, t: Thresholds): HistStep[] {
+  const sign = c.delta > 0 ? '+' : c.delta < 0 ? '−' : ''
+  const pct = `${sign}${Math.abs(c.delta)}%`
+  const actor = c.suggestedBy && c.suggestedBy !== 'System' ? c.suggestedBy : 'System'
+  const stay = parseStay(c.dates)
+  const nights = stay ? Math.round((stay.end - stay.start) / 864e5) + 1 : undefined
+  const closed = c.status === 'returned' || c.status === 'rejected'
+  const auto = c.status === 'auto'
+  const pmDone = auto || !!c.pmBy || c.status === 'pending_cl' || c.status === 'processing' || c.status === 'live'
+  const clNeeded = !auto && (approvalNeed(c, t) === 'cl' || !!c.clBy || c.status === 'pending_cl')
+  const clDone = !!c.clBy || c.status === 'processing' || c.status === 'live'
+  const uploaded = auto || c.status === 'live'
+  const live = auto || c.status === 'live'
+  const steps: HistStep[] = [{
+    when: c.requested,
+    state: 'done',
+    title: `${actor} · Requested pricing change`,
+    detail: c.rule ? `Applied by rule: ${c.rule}` : `Recommended ${strategyLabel(c.to)} (${pct}) for ${c.dates}. Model confidence ${conf}%.`,
+  }]
+  if (closed) {
+    steps.push({ when: 'Now', state: 'now', title: c.returnReason || 'Returned' })
+    return steps
+  }
+  if (!auto) {
+    steps.push({
+      when: pmDone ? (c.pmAt || 'Approved') : 'Waiting',
+      state: pmDone ? 'done' : 'now',
+      title: `${c.pmBy || pmFor(c)}, Pricing manager · ${pmDone ? 'Approved' : 'Approval needed'}`,
+      detail: !pmDone && Math.abs(c.delta) > t.pm ? `${pct} is over your ${t.pm}% limit.` : undefined,
+    })
+  }
+  if (clNeeded) {
+    const waiting = c.status === 'pending_cl'
+    steps.push({
+      when: clDone ? (c.clAt || 'Approved') : waiting ? 'Waiting' : 'Not yet',
+      state: clDone ? 'done' : waiting ? 'now' : 'todo',
+      title: `${c.clBy || clFor(c)}, Commercial lead · ${clDone ? 'Approved' : 'Approval needed'}`,
+      detail: !clDone && Math.abs(c.delta) > t.cl ? `${pct} is over the ${t.cl}% limit.` : undefined,
+    })
+  }
+  steps.push({
+    when: uploaded ? (c.liveAt || 'Done') : c.status === 'processing' ? 'Waiting' : 'Not yet',
+    state: uploaded ? 'done' : c.status === 'processing' ? 'now' : 'todo',
+    title: 'Pricing Ops · Upload to ATE',
+    detail: 'The approved change is uploaded to ATE.',
+  })
+  steps.push({
+    when: live ? (c.liveAt || 'Live') : 'Not yet',
+    state: live ? 'done' : 'todo',
+    title: 'ATE · Live',
+    detail: `Live ${c.dates}${nights ? ` (${nights} ${nights === 1 ? 'night' : 'nights'})` : ''}.`,
+  })
+  return steps
+}
+
+/** "08:40, Mon 14 Dec" reads as "Mon 14 Dec, 08:40". Other labels stay as written. */
+function stampWhen(when: string) {
+  const m = when.match(/^(\d{1,2}:\d{2}),\s*(.+)$/)
+  return m ? `${m[2]}, ${m[1]}` : when
+}
+
+function ProgressHistory({ c, conf, thresholds }: { c: LogicChange; conf: number; thresholds: Thresholds }) {
+  const steps = historySteps(c, conf, thresholds)
+  return (
+    <ol className="mt-4">
+      {steps.map((s, i) => (
+        <li key={i} className="grid grid-cols-[5.5rem_12px_minmax(0,1fr)] gap-x-3">
+          <div className={cx('pt-0.5 text-xs leading-4', s.state === 'todo' ? 'text-gray-400' : s.state === 'now' ? 'font-medium text-amber-700' : 'text-gray-500')}>{stampWhen(s.when)}</div>
+          <div className="relative flex justify-center">
+            {i < steps.length - 1 && <span className="absolute top-2.5 bottom-0 w-px bg-gray-200" />}
+            <span className={cx('relative z-10 mt-1 size-2.5 rounded-full border-2', s.state === 'done' ? 'border-brand-600 bg-brand-600' : s.state === 'now' ? 'border-amber-500 bg-amber-400' : 'border-gray-300 bg-surface')} />
           </div>
-          <div className={cx('mt-0.5 truncate text-xs', s.state === 'now' ? 'font-medium text-amber-700' : 'text-gray-500')} title={s.who}>{s.who}</div>
+          <div className="pb-4">
+            <div className={cx('text-[13px]', s.state === 'todo' ? 'text-gray-400' : 'font-semibold text-gray-900')}>{s.title}</div>
+            {s.detail && <div className={cx('mt-0.5 text-[13px]', s.state === 'todo' ? 'text-gray-400' : 'text-gray-500')}>{s.detail}</div>}
+          </div>
         </li>
       ))}
     </ol>
@@ -277,17 +459,32 @@ function Steps({ c }: { c: LogicChange }) {
 
 /* ------------------------- Shared: tracking, history ------------------------ */
 
-export function TrackControl({ c, st, set, notify }: P & { c: LogicChange; notify: (m: string) => void }) {
+export function TrackControl({ c, st, set, notify, inline }: P & { c: LogicChange; notify: (m: string) => void; inline?: boolean }) {
   const [open, setOpen] = useState(false)
   const [days, setDays] = useState(14)
   const tracked = st.tracked[c.id]
   const due = st.clock === '14d' && (c.id === WEMBLEY || c.id === ABERDEEN)
+  const stop = () => { const n = { ...st.tracked }; delete n[c.id]; set({ tracked: n }); notify('Stopped tracking') }
+  const start = () => { set({ tracked: { ...st.tracked, [c.id]: days } }); setOpen(false); notify(`Tracking. Reminder in ${days} days.`) }
+  if (inline) {
+    if (tracked != null) return <Button size="sm" variant="ghost" icon={<Radio />} onClick={stop}>{due ? 'Reminder due' : 'Stop tracking'}</Button>
+    if (open) {
+      return (
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-gray-500">Remind me in</span>
+          {[3, 7, 14, 30].map((d) => <Pill key={d} on={days === d} onClick={() => setDays(d)}>{d} days</Pill>)}
+          <Button size="sm" onClick={start}>Track</Button>
+        </span>
+      )
+    }
+    return <Button size="sm" variant="outline" icon={<Radio />} onClick={() => setOpen(true)}>Track change</Button>
+  }
   if (tracked != null) {
     return (
       <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-4">
         <div className="flex items-center gap-2 text-[13px] font-semibold text-sky-900"><Radio className="size-4" />Tracking this pricing change</div>
         <div className="mt-1 text-[12.5px] text-gray-700">{due ? `Your ${tracked}-day reminder is due today.` : `Reminder in ${tracked} days to review the impact.`}</div>
-        <Button size="sm" variant="ghost" className="mt-2" onClick={() => { const n = { ...st.tracked }; delete n[c.id]; set({ tracked: n }); notify('Stopped tracking') }}>Stop tracking</Button>
+        <Button size="sm" variant="ghost" className="mt-2" onClick={stop}>Stop tracking</Button>
       </div>
     )
   }
@@ -298,7 +495,7 @@ export function TrackControl({ c, st, set, notify }: P & { c: LogicChange; notif
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-xs text-gray-500">Remind me in</span>
           {[3, 7, 14, 30].map((d) => <Pill key={d} on={days === d} onClick={() => setDays(d)}>{d} days</Pill>)}
-          <Button size="sm" onClick={() => { set({ tracked: { ...st.tracked, [c.id]: days } }); notify(`Tracking. Reminder in ${days} days.`) }}>Track</Button>
+          <Button size="sm" onClick={start}>Track</Button>
         </div>
       ) : (
         <Button size="sm" variant="outline" className="mt-3" icon={<Radio />} onClick={() => setOpen(true)}>Track pricing change</Button>
@@ -356,16 +553,13 @@ const outcomes: Record<string, OutcomeData> = {
   },
 }
 
-function Outcome({ o, onStop, tracked }: { o: OutcomeData; onStop: () => void; tracked: boolean }) {
+function Outcome({ o }: { o: OutcomeData }) {
   return (
-    <Card className="border-emerald-200 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="eyebrow !text-emerald-700">Updated after 14 days</div>
-          <h3 className="mt-1 text-[19px] font-semibold tracking-tight text-gray-900">{o.title}</h3>
-          <p className="mt-1 max-w-[70ch] text-[13px] text-gray-600">{o.summary}</p>
-        </div>
-        {tracked && <Button variant="outline" onClick={onStop}>Stop tracking</Button>}
+    <div>
+      <div>
+        <div className="eyebrow !text-emerald-700">Updated after 14 days</div>
+        <h3 className="mt-1 text-[19px] font-semibold tracking-tight text-gray-900">{o.title}</h3>
+        <p className="mt-1 max-w-[70ch] text-[13px] text-gray-600">{o.summary}</p>
       </div>
       <div className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-4">
         {o.metrics.map(([k, v, d]) => (
@@ -376,6 +570,6 @@ function Outcome({ o, onStop, tracked }: { o: OutcomeData; onStop: () => void; t
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><b className="text-sm font-semibold text-gray-900">{o.chart.label}</b><span className="flex gap-3 text-gray-500"><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-gray-300" />Without change (modelled)</span><span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-emerald-500" />Actual</span></span></div>
         <div className="mt-3 h-44"><Columns data={o.chart.actual} compare={o.chart.without} labels={o.chart.labels} tone="bg-emerald-500" soft="bg-emerald-500" fmt={o.chart.fmt} /></div>
       </div>
-    </Card>
+    </div>
   )
 }

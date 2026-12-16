@@ -359,6 +359,30 @@ export const codeInfo: Record<Code, { tier: string; label: string; desc: string;
 /** Plain-language name. The short codes stay in the data and never appear on screen. */
 export const strategyLabel = (c: Code) => (c === 'OFF' ? 'Off model' : codeInfo[c].label)
 export const codeName = (c: Code) => strategyLabel(c)
+
+/** A strategy move in the same words Decisions uses. Lower on the ladder is push volume. Higher is push rate. */
+export function describeMove(from: Code, to: Code): string {
+  if (from === to) return `Stay on ${strategyLabel(from)}`
+  const named = `from ${strategyLabel(from)} to ${strategyLabel(to)}`
+  const a = codeOrder.indexOf(from)
+  const b = codeOrder.indexOf(to)
+  if (from === 'OFF' || to === 'OFF' || a < 0 || b < 0) return `Move ${named}`
+  return `${b < a ? 'Push volume' : 'Push rate'}, ${named}`
+}
+
+/** Rewrites a stored title that still names a move by its code, such as "RV to VR". Repeated pushes collapse to one verb. */
+export function plainEvent(text: string): string {
+  const named = text
+    .replace(/\b(XV|XR|VR|RV|OFF|V|R) to (XV|XR|VR|RV|OFF|V|R)\b/g, (_, from: Code, to: Code) => describeMove(from, to))
+    .replace(/, strategy (?=Push |Stay |Move )/g, ', ')
+    .replace(/\bstrategy (?=Push |Stay |Move )/g, '')
+  const span = 'from [^,]+ to [^,]+'
+  const collapse = (verb: 'Push volume' | 'Push rate', source: string) => source.replace(new RegExp(`(?:${verb}, ${span})(?:, ${verb}, ${span})*`, 'g'), (block) => {
+    const spans = [...block.matchAll(new RegExp(span, 'g'))].map((m) => m[0])
+    return `${verb}, ${spans.join(', ')}`
+  })
+  return collapse('Push rate', collapse('Push volume', named))
+}
 export const codeTone: Record<Code, string> = {
   XV: 'bg-sky-100 text-sky-800 border-sky-300',
   V: 'bg-sky-50 text-sky-700 border-sky-200',

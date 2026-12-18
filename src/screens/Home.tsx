@@ -318,7 +318,7 @@ const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 const nightsFmt = (n: number) => n.toLocaleString('en-GB')
 
 const groupCopy: Record<DummyGroupId, { mark: string; label: string; detail: string; next?: string; contradiction: boolean }> = {
-  c1: { mark: '1', label: 'Rate is down but demand has not responded', detail: 'Flex rate is down, occupancy is behind, and pace is falling or holding.', next: 'Review price anchors', contradiction: true },
+  c1: { mark: '1', label: 'Rate has dropped for hotels but demand has not responded', detail: 'Flex rate is down, occupancy is behind, and pace is falling or holding.', next: 'Review price anchors', contradiction: true },
   c2: { mark: '2', label: 'Priced above current demand', detail: 'Flex rate is up, occupancy is behind, and pace is falling.', next: 'Review price bands and discounts', contradiction: true },
   c3: { mark: '3', label: 'Demand is strong but rate has not kept up', detail: 'Occupancy is ahead, and flex rate is flat or down.', next: 'Review rate position', contradiction: true },
   issue: { mark: 'N', label: 'Not a pricing issue', detail: 'Behind on occupancy or pace, with a flat flex rate. Useful to know, and not a contradiction.', contradiction: false },
@@ -558,8 +558,8 @@ function PerformanceSection({ st, set }: P) {
     })
 
   const explore = () => set({ screen: 'workspace', wsMode: 'explore', wsScope: [], wsPicked: [], reviseOf: null, wsReturn: null, wsFilter: { ...st.wsFilter, view: null, q: '', stats: [], tiers: [], countries: [], regions: [], cities: [], segments: [] } })
-  const buildFor = (names: string[]) => set({ screen: 'workspace', wsMode: 'rates', wsFrom: null, wsGroup: names, wsPicked: names, wsScope: [], reviseOf: null, wsReturn: null, ...(st.journey === 1 && st.jstep < 2 ? { jstep: 2 } : {}) })
   const buildSegment = (segment: Segment, names: string[]) => set({ screen: 'workspace', wsMode: 'explore', wsScope: [], wsGroup: names, wsPicked: names, reviseOf: null, wsReturn: null, wsFilter: { ...st.wsFilter, view: null, q: '', stats: [], tiers: [], countries: [], regions: [], cities: [], segments: [segment] }, ...(st.journey === 1 && st.jstep < 2 ? { jstep: 2 } : {}) })
+  const viewSegment = (segment: Segment) => set({ screen: 'workspace', wsMode: 'explore', wsScope: [], wsGroup: [], wsPicked: [], reviseOf: null, wsReturn: null, wsFilter: { ...st.wsFilter, view: null, q: '', stats: [], tiers: [], countries: [], regions: [], cities: [], segments: [segment] }, ...(st.journey === 1 && st.jstep < 2 ? { jstep: 2 } : {}) })
 
   return (
     <section className="flex flex-col gap-3">
@@ -607,9 +607,15 @@ function PerformanceSection({ st, set }: P) {
               if (import.meta.env.DEV && nights !== totalNights) throw new Error(`${segment}: ${nights} site nights, expected ${totalNights}`)
               const parts = groups.filter((group) => group.siteNights > 0)
               const conflicts = parts.filter((group) => group.contradiction)
-              const also = parts.filter((group) => !group.contradiction).map((group) => group.id === 'issue'
-                ? `${nightsFmt(group.siteNights)} site nights are not a pricing issue${group.hotels ? ` (${group.hotels} ${group.hotels === 1 ? 'hotel' : 'hotels'})` : ''}`
-                : `${nightsFmt(group.siteNights)} consistent with the segment`).join(' · ')
+              const primary = conflicts.reduce<(typeof conflicts)[number] | null>((best, group) => (!best || group.siteNights > best.siteNights ? group : best), null)
+              const rest = parts.filter((group) => group !== primary)
+              const consistentNights = rest.filter((group) => group.id !== 'issue').reduce((sum, group) => sum + group.siteNights, 0)
+              const also = [
+                ...rest.filter((group) => group.id === 'issue').map((group) => `${nightsFmt(group.siteNights)} site nights are not a pricing issue${group.hotels ? ` (${group.hotels} ${group.hotels === 1 ? 'hotel' : 'hotels'})` : ''}`),
+                consistentNights > 0 ? `${nightsFmt(consistentNights)} consistent with the segment` : '',
+              ].filter(Boolean).join(' · ')
+              const buildCount = primary ? (primary.hotels ?? primary.build.length) || hotels.length : 0
+              const buildNames = primary && primary.build.length > 0 ? primary.build : hotels.map((h) => h.name)
               return (
                 <Fragment key={segment}>
                   <button type="button" aria-expanded={openRow} onClick={() => setOpenSeg(openRow ? null : segment)} className="col-span-full grid cursor-pointer grid-cols-subgrid items-center border-b border-gray-100 py-2.5 text-left text-sm hover:bg-gray-50">
@@ -626,30 +632,28 @@ function PerformanceSection({ st, set }: P) {
                   </button>
                   {openRow && (
                     <div className="col-span-full mb-2 rounded-lg bg-gray-50 px-3 py-3">
-                      {conflicts.length > 0 && (
+                      {primary && (
                         <div>
                           <div className={cx(patternCols, 'border-b border-gray-200 pb-1.5')}>
-                            <span className="eyebrow">Pattern</span>
+                            <span className="eyebrow">Contradiction</span>
                             <span className="eyebrow text-right">Site nights</span>
                             <span className="eyebrow text-right">Hotels</span>
                             <span className="eyebrow">Action</span>
                           </div>
-                          {conflicts.map((group) => (
-                            <div key={group.id} className={cx(patternCols, 'border-b border-gray-200/80 py-2.5 text-sm last:border-b-0')}>
-                              <span className="min-w-0">
-                                <span className="font-medium text-gray-900">{group.mark}. {group.label}</span>
-                                <span className="mt-0.5 block text-xs text-gray-500">{group.detail}</span>
-                              </span>
-                              <span className="text-right font-medium text-gray-900 tabular">{nightsFmt(group.siteNights)}</span>
-                              <span className="text-right text-gray-700 tabular">{group.hotels ?? '—'}</span>
-                              {group.next && group.build.length > 0 ? <button type="button" onClick={() => buildFor(group.build)} className="cursor-pointer text-left text-[13px] font-medium text-brand-700 hover:underline">{group.next}</button> : <span />}
-                            </div>
-                          ))}
+                          <div className={cx(patternCols, 'border-b border-gray-200/80 py-2.5 text-sm last:border-b-0')}>
+                            <span className="min-w-0">
+                              <span className="font-medium text-gray-900">{primary.label}</span>
+                              <span className="mt-0.5 block text-xs text-gray-500">{primary.detail}</span>
+                            </span>
+                            <span className="text-right font-medium text-gray-900 tabular">{nightsFmt(primary.siteNights)}</span>
+                            <span className="text-right text-gray-700 tabular">{primary.hotels ?? '—'}</span>
+                            <button type="button" onClick={() => buildSegment(segment, buildNames)} className="cursor-pointer text-left text-[13px] font-medium text-brand-700 hover:underline">Build a change for {buildCount} {buildCount === 1 ? 'hotel' : 'hotels'}</button>
+                          </div>
                         </div>
                       )}
                       <p className={cx('text-xs text-gray-500', conflicts.length > 0 && 'mt-2.5')}>
                         {also && <>Also: {also}{' · '}</>}
-                        <button type="button" onClick={() => buildSegment(segment, hotels.map((h) => h.name))} className="cursor-pointer font-medium text-brand-700 hover:underline">Build a change for {hotels.length} {hotels.length === 1 ? 'hotel' : 'hotels'}</button>
+                        <button type="button" onClick={() => viewSegment(segment)} className="cursor-pointer font-medium text-brand-700 hover:underline">View the {segment} segment in Workspace</button>
                       </p>
                     </div>
                   )}

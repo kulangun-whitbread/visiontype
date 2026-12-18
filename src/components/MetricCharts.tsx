@@ -339,11 +339,9 @@ export function FlexChart({ seed, flexYoY, baseline = 'ly' }: { seed: string; fl
   const base = 118 + (hash(seed + 'adr') % 28)
   const ly = around(seed, 'flex-ly', n, base, 14).map((v) => Math.round(v))
   const current = around(seed, 'flex-ty', n, base * (1 + flexYoY / 100), 10).map((v) => Math.round(v))
-  const target = around(seed, 'flex-tg', n, base * (1 + flexYoY / 250), 8).map((v, i) => {
-    const rounded = Math.round(v)
-    if (Math.abs(rounded - current[i]) >= 6) return rounded
-    return current[i] + (rounded >= current[i] ? 8 : -8)
-  })
+  // Flex rate follows demand, so this week sits above last year and above the weeks ahead.
+  const later = Math.max(...current.slice(1), ...ly)
+  current[0] = Math.max(current[0], ly[0] + 18, later + 12)
   const fcst = baseline === 'fcst'
   return (
     <CurveChart
@@ -352,7 +350,6 @@ export function FlexChart({ seed, flexYoY, baseline = 'ly' }: { seed: string; fl
       minSpan={16}
       marker={`This week · £${current[0]}`}
       series={[
-        { name: 'Target', values: target, kind: 'required', dots: true, emphasis: fcst },
         { name: 'Flex rate last year', values: ly, kind: 'ly', emphasis: !fcst },
         { name: 'Current position', values: current, kind: 'ty', dots: true },
       ]}

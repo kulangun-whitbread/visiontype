@@ -110,7 +110,7 @@ The example mix across those deltas is about 45% behind, 5% flat, and 50% ahead,
 
 **Needs my approval** is the short queue. Event spikes use the reported name, written as the act plus "Concert" and a short location: **Fall Out Boy Concert, North London** (4–6 June), **Stray Kids Concert, Glasgow** (30 May), **U2 Concert, North London** (25 June), **Fall Out Boy Concert, Manchester** (3 June) and **Muse Concert, Hyde Park** (26 June). **Stray Kids Concert, North London** is with the commercial lead, and **Fall Out Boy Concert, Dublin** is already live under Progress. The same wording is the title on Decisions and the headline on Progress. **Auto-applied** uses the same event-spike wording, act then Concert then a short place, for example Stray Kids Concert, York. It is a table of the moves the engine made in the past 24 hours, with a note that older ones sit under Resolved by engine in Decisions.
 
-Opening a location type in Performance shows a **Build a change for N hotels** link on the same line as the "Also" note. It opens Workspace with that location type selected and every hotel in it ticked, so the Workspace action reads the same count.
+Opening a location type in Performance shows one contradiction, under the heading **Contradiction**. The action on that row is **Build a change for N hotels**, using the hotels in the contradiction, and it is always filled when a contradiction is there. The "Also" line ends with **View the [location type] segment in Workspace**. That opens the location-type page with only that location-type checkbox ticked.
 
 The Off model card leads with the share of hotels adjusted off the model. The hotel count, and the split into volume and rate, are secondary lines, not a second hero number.
 
@@ -142,7 +142,7 @@ The two purples are the Premier Inn pair. Required is red so it stays distinct f
 
 Flex rate and Revenue use that same frame: the title and key, the bordered plot, grey gridlines, brand and dashed strokes, and a two-line axis. The axis is the trading week, then the week-commencing date in the prototype's date style (**11 Dec**, **7 Jan**).
 
-- **Flex rate.** Last year's actual flex rate is the connected line. Each week has a dark circle for the current position and a light circle for the target.
+- **Flex rate.** Last year's actual flex rate is the connected line. Each week has a dark circle for the current position. There is no target: flex rate moves with demand. This week's rate sits above last year and above the weeks ahead.
 - **Revenue.** Three series: Revenue vs forecast, Revenue vs last year, and Booked revenue with the booked share (for example 83%) on the series.
 - **Pace.** A waterfall of revenue pace across the slots in the planning period, green when the slot is up and red when it is down, with a black total. Changing the planning period changes the slots and the total. Under it, pace by location type is a horizontal bar.
 - **Off model.** Two separate plots, not one drawing. The top is risk against days to stay: higher leans towards rate, lower leans towards volume, with a dashed line where the hotel is on the model. The line dips into volume, spikes into rate, then runs flat into the stay. Under that, Contradictions is its own stacked bar for each day, in the Overview pricing-health colours: overpriced, priced correctly, underpriced. The bars are not joined to the risk line.

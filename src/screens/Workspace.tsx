@@ -403,10 +403,9 @@ function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; 
           </div>
           <div className="mt-1 flex items-center gap-2 text-sm text-gray-600">{h.region} · {periodLabel(period)} · Current strategy <StrategyTag code={tier} /> · RevPAR vs plan <b className={cx('font-semibold', h.gap < 0 ? 'text-red-600' : 'text-positive')}>{fmtPct(h.gap)}</b></div>
         </div>
-        <CompareWith st={st} set={set} />
       </div>
 
-      <div className="mt-5"><InsightsBlock key={h.name + (st.wsLens ?? '') + (st.wsTab ?? '')} hotels={[h]} set={set} seed={h.name} lens0={st.wsLens} tab0={st.wsTab} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor(h.name + period, h.occ, h.gap, tier)} dates={periodRange(period) || periodLabel(period)} showPast baseline={st.baseline} />} /></div>
+      <div className="mt-5"><InsightsBlock key={h.name + (st.wsLens ?? '') + (st.wsTab ?? '')} hotels={[h]} set={set} seed={h.name} period={period} lens0={st.wsLens} tab0={st.wsTab} onBuild={onBuild} baseline={st.baseline} compare={<CompareWith st={st} set={set} />} occExtra={<OccupancyCurve d={occCurveFor(h.name + period, h.occ, h.gap, tier, period)} dates={periodRange(period) || periodLabel(period)} showPast baseline={st.baseline} />} /></div>
 
       <div className="mt-7 border-t border-gray-100 pt-7">
         <b className="text-sm font-semibold text-gray-900">Why it is {h.gap < 0 ? 'below' : 'above'} target</b>
@@ -557,12 +556,9 @@ function ScopeView({ st, hotels, filtered, viewName, scope, period, drill, set, 
           <div className="mt-1 text-sm text-gray-600">{[periodLabel(period), `${hotels.length} ${hotels.length === 1 ? 'hotel' : 'hotels'}`, ...where].join(' · ')}</div>
           {segTitle && <div className="mt-0.5 text-xs text-gray-500">{segmentInfo[segTitle as keyof typeof segmentInfo]}</div>}
         </div>
-        <div className="flex flex-col items-end gap-2">
-          <CompareWith st={st} set={set} />
-          {event && <span className="max-w-xs text-right text-xs text-gray-500">{event}</span>}
-        </div>
+        {event && <span className="max-w-xs text-right text-xs text-gray-500">{event}</span>}
       </div>
-      <div className="mt-5"><InsightsBlock key={title + hotels.length} hotels={hotels} set={set} seed={title + period} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor(areaTitle + period, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${title}`} showPast={false} baseline={st.baseline} />} /></div>
+      <div className="mt-5"><InsightsBlock key={title + hotels.length} hotels={hotels} set={set} seed={title + period} period={period} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} compare={<CompareWith st={st} set={set} />} occExtra={<OccupancyCurve d={occCurveFor(areaTitle + period, occ, gap, undefined, period)} dates={`${periodRange(period) || periodLabel(period)} · ${title}`} showPast={false} baseline={st.baseline} />} /></div>
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">{childName} <span className="font-normal text-gray-500 tabular">{rows.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">
@@ -595,12 +591,9 @@ function GroupView({ st, hotels, period, onClear, set, onBuild }: P & { hotels: 
           <h2 className="text-[22px] font-semibold tracking-tight text-gray-900">{hotels.length} hotels selected</h2>
           <div className="mt-1 text-sm text-gray-600">{periodLabel(period)} · {placeOf(hotels)}</div>
         </div>
-        <div className="flex items-center gap-2">
-          <CompareWith st={st} set={set} />
-          <Button variant="ghost" size="sm" onClick={onClear}>Clear selection</Button>
-        </div>
+        <Button variant="ghost" size="sm" onClick={onClear}>Clear selection</Button>
       </div>
-      <div className="mt-5"><InsightsBlock key={"group" + hotels.map((h) => h.name).join()} hotels={hotels} set={set} seed={"selection" + period + hotels.length} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor("selection" + period + hotels.length, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${hotels.length} hotels`} showPast={false} baseline={st.baseline} />} /></div>
+      <div className="mt-5"><InsightsBlock key={"group" + hotels.map((h) => h.name).join()} hotels={hotels} set={set} seed={"selection" + period + hotels.length} period={period} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} compare={<CompareWith st={st} set={set} />} occExtra={<OccupancyCurve d={occCurveFor("selection" + period + hotels.length, occ, gap, undefined, period)} dates={`${periodRange(period) || periodLabel(period)} · ${hotels.length} hotels`} showPast={false} baseline={st.baseline} />} /></div>
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">Hotels <span className="font-normal text-gray-500 tabular">{hotels.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">

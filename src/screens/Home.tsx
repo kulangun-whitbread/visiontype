@@ -63,9 +63,8 @@ function Seg<T extends string | number>({ items, value, onChange }: { items: [T,
 
 type SortKey = 'event' | 'move' | 'impacted' | 'open' | 'verdict'
 
-/** The event title. Wembley is shortened; anything past a colon is dropped. */
+/** The event title. Anything past a colon is dropped. */
 function eventTitle(c: LogicChange) {
-  if (c.id === WEMBLEY) return 'Event announcement at Wembley Stadium'
   return c.event.split(':')[0].trim()
 }
 
@@ -560,6 +559,7 @@ function PerformanceSection({ st, set }: P) {
 
   const explore = () => set({ screen: 'workspace', wsMode: 'explore', wsScope: [], wsPicked: [], reviseOf: null, wsReturn: null, wsFilter: { ...st.wsFilter, view: null, q: '', stats: [], tiers: [], countries: [], regions: [], cities: [], segments: [] } })
   const buildFor = (names: string[]) => set({ screen: 'workspace', wsMode: 'rates', wsFrom: null, wsGroup: names, wsPicked: names, wsScope: [], reviseOf: null, wsReturn: null, ...(st.journey === 1 && st.jstep < 2 ? { jstep: 2 } : {}) })
+  const buildSegment = (segment: Segment, names: string[]) => set({ screen: 'workspace', wsMode: 'explore', wsScope: [], wsGroup: names, wsPicked: names, reviseOf: null, wsReturn: null, wsFilter: { ...st.wsFilter, view: null, q: '', stats: [], tiers: [], countries: [], regions: [], cities: [], segments: [segment] }, ...(st.journey === 1 && st.jstep < 2 ? { jstep: 2 } : {}) })
 
   return (
     <section className="flex flex-col gap-3">
@@ -624,7 +624,7 @@ function PerformanceSection({ st, set }: P) {
                     <PricingHealth mw={m.health.mw} we={m.health.we} />
                     <ChevronRight className={cx('size-4 justify-self-end text-gray-400 transition-transform', openRow && 'rotate-90')} />
                   </button>
-                  {openRow && (conflicts.length > 0 || also) && (
+                  {openRow && (
                     <div className="col-span-full mb-2 rounded-lg bg-gray-50 px-3 py-3">
                       {conflicts.length > 0 && (
                         <div>
@@ -647,7 +647,10 @@ function PerformanceSection({ st, set }: P) {
                           ))}
                         </div>
                       )}
-                      {also && <p className={cx('text-xs text-gray-500', conflicts.length > 0 && 'mt-2.5')}>Also: {also}</p>}
+                      <p className={cx('text-xs text-gray-500', conflicts.length > 0 && 'mt-2.5')}>
+                        {also && <>Also: {also}{' · '}</>}
+                        <button type="button" onClick={() => buildSegment(segment, hotels.map((h) => h.name))} className="cursor-pointer font-medium text-brand-700 hover:underline">Build a change for {hotels.length} {hotels.length === 1 ? 'hotel' : 'hotels'}</button>
+                      </p>
                     </div>
                   )}
                 </Fragment>

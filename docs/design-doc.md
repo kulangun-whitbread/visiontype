@@ -108,7 +108,9 @@ The example mix across those deltas is about 45% behind, 5% flat, and 50% ahead,
 
 ### What needs a person, and what does not
 
-**Needs my approval** is the short queue. The storm-forecast and competitor-closure examples are not in it. Two coastal events are, so that location type has something to decide: **Burning the Clocks on Brighton seafront** (Brighton Seafront, 20–21 December) and **New Year fireworks on Newquay harbour** (Newquay Seafront, 30 December–1 January). With the NEC, Hogmanay and Wembley items, the pricing manager's queue is five. **Auto-applied** is a table of the moves the engine made in the past 24 hours, with a note that older ones sit under Resolved by engine in Decisions.
+**Needs my approval** is the short queue. Event spikes use the reported name, written as the act plus "Concert" and a short location: **Fall Out Boy Concert, North London** (4–6 June), **Stray Kids Concert, Glasgow** (30 May), **U2 Concert, North London** (25 June), **Fall Out Boy Concert, Manchester** (3 June) and **Muse Concert, Hyde Park** (26 June). **Stray Kids Concert, North London** is with the commercial lead, and **Fall Out Boy Concert, Dublin** is already live under Progress. The same wording is the title on Decisions and the headline on Progress. **Auto-applied** uses the same event-spike wording, act then Concert then a short place, for example Stray Kids Concert, York. It is a table of the moves the engine made in the past 24 hours, with a note that older ones sit under Resolved by engine in Decisions.
+
+Opening a location type in Performance shows a **Build a change for N hotels** link on the same line as the "Also" note. It opens Workspace with that location type selected and every hotel in it ticked, so the Workspace action reads the same count.
 
 The Off model card leads with the share of hotels adjusted off the model. The hotel count, and the split into volume and rate, are secondary lines, not a second hero number.
 
@@ -116,32 +118,34 @@ The Off model card leads with the share of hotels adjusted off the model. The ho
 
 The line under the portfolio name is the filter, for example **Feb 2027 · 110 hotels · United Kingdom · London**. It does not say how many hotels are behind plan, and it does not say "filtered".
 
-**Compare with** sits on that same row, lined up with the view title (**My portfolio**, a selected group, or a hotel). It is the control from Overview, and the two screens share the choice. Last year starts selected. Switching it updates the headline cards, the hotels and group table (the column title and the colour of the delta), and which comparison the chart key is scoring. The choice follows a drill from the portfolio into a segment, a group, and a hotel. It does not change the planning period.
+**Compare with** sits on the Metrics row, in line with the Metrics heading. It is the control from Overview, and the two screens share the choice. Last year starts selected. Switching it updates the headline cards, the hotels and group table (the column title and the colour of the delta), and which comparison the chart key is scoring. The choice follows a drill from the portfolio into a segment, a group, and a hotel. It does not change the planning period.
 
-Off model stays a share on either side. The curves keep both comparison lines. The line being scored is the heavier one in the key, and the chart note names it. On the revenue chart, the badge is the gap to last year, or the booked share of the forecast.
+Off model stays a share on either side. The curves keep both comparison lines. The line being scored is the heavier one in the key. On the revenue chart, the badge is the gap to last year, or the booked share of the forecast. The charts do not repeat that in a line under the heading.
 
-Insights sits above the chart and stays open. The lightbulb sits to the right of the word Insights. A card is marked Spill or Spoil. Spill is demand sold too cheap. Spoil is rooms left empty because the rate is too high. The screen uses the mark only. The panel is two combined observations, not one card per metric.
+Insights sits above the five metric cards and stays open. The heading is the same size as Metrics. The lightbulb sits to the right of the word Insights. A card is marked Spill or Spoil. Spill is demand sold too cheap. Spoil is rooms left empty because the rate is too high. The screen uses the mark only. The panel is two combined observations, not one card per metric.
+
+**Metrics** is the heading over the five cards (Occupancy, Flex rate, Pace position, Revenue, Off model). Compare with sits on that same row, vertically in line with the heading.
 
 There is no map in Workspace. The Table / Map switch and the heat map are gone. The hotel list is the way through the estate. Maps elsewhere in the product, such as the portfolio map on the logic screen, are unchanged.
 
 ### Occupancy curve
 
-The chart is **Occupancy curve vs required**. The key has three lines, in this order:
+The chart is **Occupancy curve vs required**, drawn as a [line chart](https://mui.com/x/react-charts/lines/) with one point per day. The lead-in runs from 12 weeks before the stay through the end of the period. The axis runs from 0% to 120%. The key has three solid lines, in this order:
 
-- Sellable Occupancy Required, dashed grey, through arrival
-- Sellable Occupancy LY, solid light brand, through arrival
-- Sellable Occupancy TY, solid brand, up to today
+- Sellable Occupancy Required, red, through arrival
+- Sellable Occupancy LY, light purple, through arrival
+- Sellable Occupancy TY, dark purple, up to today, then straight down to 0% and flat to the end of the axis
 
-There is no Flex vs fixed view, and no projected "current course" or "no change" line. The lead-in, the today marker, and the area under this year's line stay as they were. Compare with decides which of the two reference lines the figures are scoring. Both lines stay on the chart. Last year makes the LY line the heavier key item. Forecast makes the required curve the heavier one.
+The two purples are the Premier Inn pair. Required is red so it stays distinct from both. There is no fill under this year's line. There is no Flex vs fixed view, and no projected "current course" or "no change" line. Compare with decides which of the two reference lines the figures are scoring. Both lines stay on the chart. Last year makes the LY line the heavier key item. Forecast makes the required curve the heavier one.
 
 ### The other four metric charts
 
-Flex rate, Pace, Revenue, and Off model use that same frame: the title and key, the bordered plot, grey gridlines, brand and dashed strokes, and a two-line axis. The axis is the trading week, then the week-commencing date in the prototype's date style (**11 Dec**, **7 Jan**).
+Flex rate and Revenue use that same frame: the title and key, the bordered plot, grey gridlines, brand and dashed strokes, and a two-line axis. The axis is the trading week, then the week-commencing date in the prototype's date style (**11 Dec**, **7 Jan**).
 
 - **Flex rate.** Last year's actual flex rate is the connected line. Each week has a dark circle for the current position and a light circle for the target.
 - **Revenue.** Three series: Revenue vs forecast, Revenue vs last year, and Booked revenue with the booked share (for example 83%) on the series.
-- **Pace.** This year, last year, and the required pace.
-- **Off model.** The share adjusted off the model, split into volume and rate.
+- **Pace.** A waterfall of revenue pace across the slots in the planning period, green when the slot is up and red when it is down, with a black total. Changing the planning period changes the slots and the total. Under it, pace by location type is a horizontal bar.
+- **Off model.** Two separate plots, not one drawing. The top is risk against days to stay: higher leans towards rate, lower leans towards volume, with a dashed line where the hotel is on the model. The line dips into volume, spikes into rate, then runs flat into the stay. Under that, Contradictions is its own stacked bar for each day, in the Overview pricing-health colours: overpriced, priced correctly, underpriced. The bars are not joined to the risk line.
 
 The Revenue vs forecast table no longer has a rate-vs-forecast row. Position is a number, such as −0.4%. There is no On track tag in that table.
 

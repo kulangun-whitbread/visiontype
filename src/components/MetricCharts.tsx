@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { hash } from '../flow'
 import type { Baseline } from '../data'
-import { fmtPts, type Trading } from '../insights'
+import { fmtPts, fmtRev, segmentRows, type Trading } from '../insights'
 import type { EstateHotel } from '../flow'
-import { TODAY, tradingWeeks } from '../period'
+import { TODAY, periodLabel, periodSlots, tradingWeeks } from '../period'
 import { cx } from './ui'
 
 /** Eight trading weeks from this week, labelled with the week and its Friday start. */
@@ -96,7 +96,7 @@ export function ChartLegend({ items, extra }: { items: { name: string; kind: Kin
 /** Same frame as the occupancy curve: title, key, grey grid, brand lines, trading-week axis. */
 function CurveChart({ title, note, series, format, axisFormat, minSpan, marker }: {
   title: string
-  note: string
+  note?: string
   series: Series[]
   format: (value: number) => string
   axisFormat?: (value: number) => string
@@ -120,7 +120,7 @@ function CurveChart({ title, note, series, format, axisFormat, minSpan, marker }
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="text-[15px] font-semibold leading-5 text-gray-900">{title}</div>
-          <div className="mt-1.5 text-xs text-gray-500">{note}</div>
+          {note ? <div className="mt-1.5 text-xs text-gray-500">{note}</div> : null}
         </div>
         <ChartLegend items={drawn} />
       </div>
@@ -224,26 +224,111 @@ function fmtK(n: number) {
 
 /* ----------------------------------- Pace ----------------------------------- */
 
-export function PaceChart({ seed, paceYoY, baseline = 'ly' }: { seed: string; hotels: EstateHotel[]; paceYoY: number; baseline?: Baseline }) {
-  const n = WEEKS.length
-  const ty = around(seed, 'pace-ty', n, paceYoY, 1.1).map((v) => Math.round(v * 10) / 10)
-  const ly = around(seed, 'pace-ly', n, 0, 0.55).map((v) => Math.round(v * 10) / 10)
-  const required = around(seed, 'pace-rq', n, paceYoY * 0.35, 0.35).map((v) => Math.round(v * 10) / 10)
-  const fcst = baseline === 'fcst'
+const PACE_UP = '#16A34A'
+const PACE_DOWN = '#E11D48'
+const PACE_TOTAL = '#111827'
+
+function signedK(n: number) {
+  const sign = n > 0 ? '+' : n < 0 ? '−' : ''
+  return `${sign}${Math.abs(Math.round(n))}`
+}
+
+/** Split a period total across its slots. The last slot absorbs the rounding. */
+function paceSteps(seed: string, slots: string[], totalK: number) {
+  if (!slots.length) return []
+  const raw = slots.map((label) => {
+    const n = (hash(seed + ':pacebar:' + label) % 17) - 6
+    return n === 0 ? 1 : n
+  })
+  const sum = raw.reduce((a, b) => a + b, 0) || 1
+  const steps = raw.map((n) => Math.round((n / sum) * totalK))
+  steps[steps.length - 1] += totalK - steps.reduce((a, b) => a + b, 0)
+  return steps
+}
+
+/** Revenue pace for the planning period, as a waterfall of the period's slots plus a total, then pace by location type. */
+export function PaceChart({ seed, hotels, pacePts, baseline = 'ly', period = 'Feb 2027' }: { seed: string; hotels: EstateHotel[]; pacePts: number; baseline?: Baseline; period?: string }) {
+  const slots = periodSlots(period).filter((slot) => slot !== '—')
+  const labels = slots.length ? slots : ['Period']
+  const rows = segmentRows(hotels)
+  const totalK = Math.round(rows.reduce((sum, row) => sum + (baseline === 'fcst' ? row.t.revK : row.t.revLyK), 0))
+  const steps = paceSteps(seed + period, labels, totalK)
+  let run = 0
+  const bars = steps.map((value, i) => {
+    const from = run
+    run += value
+    return { label: labels[i], value, from, to: run }
+  })
+  const total = run
+  const marks = [0, total, ...bars.flatMap((bar) => [bar.from, bar.to])]
+  const rawLo = Math.min(...marks)
+  const rawHi = Math.max(...marks)
+  const rawSpan = rawHi - rawLo || 1
+  const lo = rawLo - rawSpan * 0.08
+  const hi = rawHi + rawSpan * 0.22
+  const span = hi - lo
+  const plot = 168
+  const y = (value: number) => ((hi - value) / span) * plot
+  const vs = baseline === 'fcst' ? 'vs forecast' : 'vs last year'
+  const segments = rows
+    .map((row) => ({ name: row.segment, k: Math.round(baseline === 'fcst' ? row.t.revK : row.t.revLyK) }))
+    .sort((a, b) => Math.abs(b.k) - Math.abs(a.k))
+  const widest = Math.max(...segments.map((row) => Math.abs(row.k)), 1)
+
+  const column = (bar: { label: string; value: number; from: number; to: number }, tone: string, labelClass: string) => {
+    const top = y(Math.max(bar.from, bar.to))
+    const height = Math.max(3, Math.abs(y(bar.from) - y(bar.to)))
+    return (
+      <div key={bar.label} className="relative min-w-0 flex-1" style={{ height: plot }}>
+        <span className={cx('absolute left-1/2 z-10 -translate-x-1/2 text-[11px] font-medium tabular', labelClass)} style={{ top: Math.max(0, bar.value >= 0 ? top - 16 : top + height + 2) }}>{signedK(bar.value)}</span>
+        <span className="absolute inset-x-1 rounded-[3px]" style={{ top, height, background: tone }} />
+      </div>
+    )
+  }
+
   return (
-    <CurveChart
-      title={fcst ? 'Pace vs forecast' : 'Pace vs last year'}
-      note={fcst ? 'Headline scores pickup against the required pace. Last year stays on the chart.' : 'Headline scores pickup against last year. The required pace stays on the chart.'}
-      format={fmtPts}
-      axisFormat={(v) => (Math.abs(v) < 0.05 ? '0' : `${v > 0 ? '+' : '−'}${Math.abs(v).toFixed(1)}`)}
-      minSpan={4}
-      marker={`This week · ${fmtPts(ty[0])}`}
-      series={[
-        { name: 'Required pace', values: required, kind: 'required', emphasis: fcst },
-        { name: 'Pace last year', values: ly, kind: 'ly', emphasis: !fcst },
-        { name: 'Pace this year', values: ty, kind: 'ty' },
-      ]}
-    />
+    <div>
+      <div className="text-[15px] font-semibold leading-5 text-gray-900">Pace</div>
+      <div className="mt-4 flex flex-wrap gap-8">
+        <div>
+          <div className={cx('text-[22px] font-semibold tracking-tight tabular', totalK >= 0 ? 'text-positive' : 'text-red-600')}>{fmtRev(totalK)}</div>
+          <div className="text-xs text-gray-500">{periodLabel(period)}</div>
+        </div>
+        <div>
+          <div className={cx('text-[22px] font-semibold tracking-tight tabular', pacePts >= 0 ? 'text-positive' : 'text-red-600')}>{fmtPts(pacePts)}</div>
+          <div className="text-xs text-gray-500">pace position {vs}</div>
+        </div>
+      </div>
+      <div className="mt-4 text-[11px] text-gray-400">£k</div>
+      <div className="mt-1 rounded-xl border border-gray-200 bg-surface p-4">
+        <div className="relative" style={{ height: plot }}>
+          <span className="pointer-events-none absolute right-0 left-0 border-t border-gray-200" style={{ top: y(0) }} />
+          <div className="absolute inset-0 flex gap-1">
+            {bars.map((bar) => column(bar, bar.value >= 0 ? PACE_UP : PACE_DOWN, bar.value < 0 ? 'text-red-600' : 'text-positive'))}
+            <span className="w-px flex-none bg-gray-100" />
+            {column({ label: 'Total', value: total, from: 0, to: total }, PACE_TOTAL, 'text-gray-900')}
+          </div>
+        </div>
+        <div className="mt-2 flex gap-1">
+          {bars.map((bar) => <span key={bar.label} className="min-w-0 flex-1 truncate text-center text-[10px] leading-tight text-gray-400">{bar.label}</span>)}
+          <span className="w-px flex-none" />
+          <span className="min-w-0 flex-1 truncate text-center text-[10px] leading-tight text-gray-900">Total</span>
+        </div>
+      </div>
+
+      <div className="mt-6 text-[15px] font-semibold leading-5 text-gray-900">Pace by segment, £k</div>
+      <div className="mt-3 flex flex-col gap-2.5">
+        {segments.map((row) => (
+          <div key={row.name} className="grid grid-cols-[9.5rem_minmax(0,1fr)_4.5rem] items-center gap-3 text-[13px]">
+            <span className="truncate text-gray-800">{row.name}</span>
+            <span className="flex h-3.5 items-center">
+              <span className="h-full rounded-[3px]" style={{ width: `${Math.max(2, (Math.abs(row.k) / widest) * 100)}%`, background: row.k < 0 ? PACE_DOWN : PACE_UP }} />
+            </span>
+            <span className={cx('text-right font-medium tabular', row.k < 0 ? 'text-red-600' : 'text-positive')}>{signedK(row.k)}</span>
+          </div>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -263,7 +348,6 @@ export function FlexChart({ seed, flexYoY, baseline = 'ly' }: { seed: string; fl
   return (
     <CurveChart
       title="Flex rate"
-      note={fcst ? 'Headline scores the current position against the target. Last year stays on the chart.' : 'Headline scores the current position against last year. The target stays on the chart.'}
       format={(v) => `£${Math.round(v)}`}
       minSpan={16}
       marker={`This week · £${current[0]}`}
@@ -292,7 +376,6 @@ export function RevenueChart({ seed, t, baseline = 'ly' }: { seed: string; t: Tr
   return (
     <CurveChart
       title="Revenue"
-      note={fcst ? 'Headline scores booked revenue against the forecast. Last year stays on the chart.' : 'Headline scores booked revenue against last year. The forecast stays on the chart.'}
       format={fmtK}
       minSpan={Math.max(8, weekly * 0.2)}
       marker={fcst ? `Booked · ${bookedPct}%` : `vs last year · ${fmtK(lyGap)}`}
@@ -312,25 +395,143 @@ export function RevenueChart({ seed, t, baseline = 'ly' }: { seed: string; t: Tr
 
 /* --------------------------------- Off model -------------------------------- */
 
+/** Days before the stay, left to right, ending on the stay itself. */
+const LEAD_DAYS = [90, 80, 70, 60, 50, 42, 35, 28, 21, 14, 10, 7, 4, 2, 0]
+/** The hand-drawn risk shape: a volume dip, a rate spike, then flat into the stay. Positive leans rate. */
+const RISK_SHAPE = [0.06, -0.06, -0.3, -0.46, -0.2, 0.08, 0.4, 0.74, 1, 0.9, 0.74, 0.78, 0.77, 0.76, 0.75]
+
+const OVER = '#2F62B3'
+const CORRECT = '#C5CAD3'
+const UNDER = '#B3600A'
+
+function riskSeries(seed: string) {
+  return RISK_SHAPE.map((v, i) => {
+    const nudge = hotelsQuiet(seed, i)
+    return Math.max(-1, Math.min(1, Math.round((v + nudge) * 100) / 100))
+  })
+}
+
+function hotelsQuiet(seed: string, i: number) {
+  return ((hash(seed + ':risk:' + i) % 9) - 4) / 50
+}
+
+function contradictionMix(seed: string, risk: number, i: number) {
+  const n = hash(seed + ':mix:' + i)
+  let over = Math.round(16 + Math.max(0, risk) * 22 + (n % 5) - 2)
+  let under = Math.round(12 + Math.max(0, -risk) * 20 + ((n >> 3) % 5) + i * 0.45)
+  over = Math.max(8, Math.min(38, over))
+  under = Math.max(8, Math.min(38, under))
+  let correct = 100 - over - under
+  if (correct < 30) {
+    const spare = 30 - correct
+    if (over >= under) over -= spare
+    else under -= spare
+    correct = 30
+  }
+  return { over, correct, under }
+}
+
+function dayLabel(day: number) {
+  return day === 0 ? 'Stay' : String(day)
+}
+
+/** Risk against days to stay, then a separate contradictions stack. The two plots do not share a drawing. */
 export function OffModelChart({ seed, hotels, t }: { seed: string; hotels: EstateHotel[]; t: Trading }) {
-  const n = WEEKS.length
-  const amp = hotels.length <= 1 ? 0 : Math.max(3, t.offPct * 0.22)
-  const off = around(seed, 'off', n, t.offPct, amp).map((v) => Math.max(0, Math.min(100, Math.round(v))))
-  const volShare = t.offVolume + t.offRate === 0 ? 0 : t.offVolume / (t.offVolume + t.offRate)
-  const volume = off.map((v) => Math.round(v * volShare))
-  const rate = off.map((v, i) => Math.max(0, v - volume[i]))
+  const quiet = hotels.length <= 1
+  const risk = riskSeries(seed + (quiet ? ':one' : '')).map((v) => (quiet ? Math.round(v * 0.35 * 100) / 100 : v))
+  const mixes = risk.map((v, i) => contradictionMix(seed, v, i))
+  const [hoverRisk, setHoverRisk] = useState<number | null>(null)
+  const [hoverBar, setHoverBar] = useState<number | null>(null)
+  const n = LEAD_DAYS.length
+  const x = (i: number) => (n === 1 ? 50 : (i / (n - 1)) * 100)
+  const y = (v: number) => 50 - v * 38
+  const line = risk.map((v, i) => `${x(i)},${y(v)}`).join(' ')
+  const ticks = LEAD_DAYS.map((day, i) => ({ day, i })).filter(({ day }) => [90, 60, 30, 14, 7, 0].includes(day))
+  const lean = (v: number) => (v > 0.08 ? 'Rate' : v < -0.08 ? 'Volume' : 'On model')
+
   return (
-    <CurveChart
-      title="Off model"
-      note="Share of hotels adjusted off the model, split into volume and rate, by trading week."
-      format={(v) => `${Math.round(v)}%`}
-      minSpan={20}
-      marker={`This week · ${off[0]}%`}
-      series={[
-        { name: 'Rate', values: rate, kind: 'required' },
-        { name: 'Volume', values: volume, kind: 'ly' },
-        { name: 'Off model', values: off, kind: 'ty' },
-      ]}
-    />
+    <div>
+      <div>
+        <div className="text-[15px] font-semibold leading-5 text-gray-900">Off model</div>
+      </div>
+
+      <div className="mt-5 rounded-xl border border-gray-200 bg-surface p-4">
+        <div className="flex gap-2">
+          <div className="relative flex h-40 w-14 flex-none items-center">
+            <span className="absolute left-0 top-1/2 -translate-y-1/2 -rotate-90 text-[11px] text-gray-400">Risk</span>
+            <span className="ml-auto flex h-full flex-col justify-between py-1 text-right text-[11px] text-gray-400">
+              <span>Rate</span>
+              <span>Volume</span>
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="relative h-40" onMouseLeave={() => setHoverRisk(null)}>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="h-full w-full overflow-visible">
+                <line x1={0} x2={100} y1={50} y2={50} className="stroke-gray-200" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />
+                <polyline points={line} fill="none" className="stroke-gray-900" strokeWidth={1.75} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+                {hoverRisk !== null && <line x1={x(hoverRisk)} x2={x(hoverRisk)} y1={8} y2={92} className="stroke-gray-300" vectorEffect="non-scaling-stroke" />}
+                {LEAD_DAYS.map((day, i) => (
+                  <rect key={day} x={x(i) - 3.4} y={0} width={6.8} height={100} fill="transparent" onMouseEnter={() => setHoverRisk(i)} />
+                ))}
+              </svg>
+              {hoverRisk !== null && (
+                <div className="pointer-events-none absolute top-2 z-20 -translate-x-1/2 rounded-lg border border-gray-200 bg-surface px-2.5 py-1.5 text-[11px] leading-4 whitespace-nowrap text-gray-600 shadow-md" style={{ left: `${Math.min(78, Math.max(18, x(hoverRisk)))}%` }}>
+                  <div className="font-medium text-gray-900">{dayLabel(LEAD_DAYS[hoverRisk])}{LEAD_DAYS[hoverRisk] === 0 ? '' : ' days to stay'}</div>
+                  <div>{lean(risk[hoverRisk])}</div>
+                </div>
+              )}
+            </div>
+            <div className="relative mt-2 h-4">
+              {ticks.map(({ day, i }) => (
+                <span key={day} className={cx('absolute top-0 text-[11px] text-gray-400 tabular', i === 0 ? 'left-0' : i === n - 1 ? 'right-0' : '-translate-x-1/2')} style={i === 0 || i === n - 1 ? undefined : { left: `${x(i)}%` }}>{dayLabel(day)}</span>
+              ))}
+            </div>
+            <div className="mt-1 text-center text-[11px] text-gray-400">Days to stay</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <div className="text-[15px] font-semibold leading-5 text-gray-900">Contradictions</div>
+      </div>
+      <div className="mt-3 rounded-xl border border-gray-200 bg-surface p-4">
+        <div className="flex gap-2">
+          <div className="flex h-28 w-11 flex-none flex-col justify-between py-0.5 text-right text-[11px] text-gray-400 tabular">
+            <span>100%</span>
+            <span>50%</span>
+            <span>0%</span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="relative flex h-28 items-end gap-[3px]" onMouseLeave={() => setHoverBar(null)}>
+              {mixes.map((mix, i) => (
+                <button key={LEAD_DAYS[i]} type="button" onMouseEnter={() => setHoverBar(i)} onFocus={() => setHoverBar(i)} className="flex h-full min-w-0 flex-1 cursor-pointer flex-col overflow-hidden rounded-[3px]" aria-label={`${dayLabel(LEAD_DAYS[i])}: ${mix.over}% overpriced, ${mix.correct}% priced correctly, ${mix.under}% underpriced`}>
+                  <span style={{ flex: `${mix.over} 0 0`, background: OVER }} />
+                  <span style={{ flex: `${mix.correct} 0 0`, background: CORRECT }} />
+                  <span style={{ flex: `${mix.under} 0 0`, background: UNDER }} />
+                </button>
+              ))}
+              {hoverBar !== null && (
+                <div className="pointer-events-none absolute bottom-full z-20 mb-1.5 -translate-x-1/2 rounded-lg border border-gray-200 bg-surface px-2.5 py-1.5 text-[11px] leading-4 whitespace-nowrap text-gray-600 shadow-md" style={{ left: `${((hoverBar + 0.5) / n) * 100}%` }}>
+                  <div className="font-medium text-gray-900">{dayLabel(LEAD_DAYS[hoverBar])}{LEAD_DAYS[hoverBar] === 0 ? '' : ' days to stay'}</div>
+                  <div>Overpriced {mixes[hoverBar].over}%</div>
+                  <div>Priced correctly {mixes[hoverBar].correct}%</div>
+                  <div>Underpriced {mixes[hoverBar].under}%</div>
+                </div>
+              )}
+            </div>
+            <div className="relative mt-2 h-4">
+              {ticks.map(({ day, i }) => (
+                <span key={day} className={cx('absolute top-0 text-[11px] text-gray-400 tabular', i === 0 ? 'left-0' : i === n - 1 ? 'right-0' : '-translate-x-1/2')} style={i === 0 || i === n - 1 ? undefined : { left: `${x(i)}%` }}>{dayLabel(day)}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-gray-500">
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: OVER }} />Overpriced</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: CORRECT }} />Priced correctly</span>
+          <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px]" style={{ background: UNDER }} />Underpriced</span>
+        </div>
+      </div>
+    </div>
   )
 }

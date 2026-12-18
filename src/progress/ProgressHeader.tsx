@@ -159,7 +159,7 @@ export default function ProgressHeader({
       </div>
       {trackError && <p className="mt-2 text-right text-[13px] text-gray-700">{trackError}</p>}
 
-      <h2 className="mt-4 text-[24px] leading-snug font-medium tracking-tight text-gray-900">{model.headline}</h2>
+      <h2 className="mt-4 text-[22px] leading-snug font-semibold tracking-tight text-gray-900">{model.headline}</h2>
       <div className="mt-2 flex flex-col gap-2 min-[820px]:flex-row min-[820px]:items-center min-[820px]:justify-between">
         <p className="text-sm text-gray-900">
           {view.summary} <b className="ml-1.5 font-semibold">{view.rateLabel}</b>

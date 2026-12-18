@@ -158,7 +158,6 @@ export default function Approvals({ st, set }: P) {
 
 
 function eventTitle(c: LogicChange) {
-  if (c.id === WEMBLEY) return 'Event announcement at Wembley Stadium'
   return c.event.split(':')[0].trim()
 }
 
@@ -269,7 +268,7 @@ function Detail({ c, st, set, meName }: P & { c: LogicChange; meName: string }) 
   }
 
   const ahead = c.id === WEMBLEY ? 4 : (hash(c.id) % 4) + 3
-  const visitMult = c.signals.find(([k]) => /search/i.test(k))?.[1].match(/[\d.]+\s*[×x]\s*normal/i)?.[0].replace(/\s+/g, '').replace(/normal/i, ' normal') ?? 'Above normal'
+  const visitMult = demandMultiple(c)
   const occTo = Math.min(100, estateHotels.find((h) => h.name === c.hotel)?.occ ?? 90)
   const occFrom = c.delta >= 0 ? occTo - ahead : occTo + ahead
   const up = c.delta >= 0
@@ -472,7 +471,7 @@ function ApproveDialog({ c, st, set }: P & { c: LogicChange }) {
           </label>
           <label className="flex flex-col gap-1.5">
             <span className="text-[13px] font-medium text-gray-700">Comment for approver <span className="text-red-600">*</span></span>
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Wembley added three concert nights; comp set already up 26%." className="min-h-20 resize-y rounded-lg border border-gray-200 p-3 text-sm shadow-xs placeholder:text-gray-400" />
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Fall Out Boy Concert in North London; comp set already up 26%." className="min-h-20 resize-y rounded-lg border border-gray-200 p-3 text-sm shadow-xs placeholder:text-gray-400" />
           </label>
           {need === 'cl' && <div className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-900">This change is above the {t.cl}% commercial lead threshold, so it will go to {clFor(c)} for final approval.</div>}
         </div>
@@ -503,11 +502,11 @@ function buildProposalBrief(c: LogicChange, fromP: number, toP: number): Proposa
     return {
       conf: 84,
       confLabel: 'High confidence',
-      confBasis: 'Calibrated on 14 comparable stadium concert weekends at Wembley Park',
+      confBasis: 'Calibrated on 14 comparable stadium concert weekends in North London',
       reasons: [
         ['Achieve 96% target occupancy without early sell-out', 'On-the-books occupancy is already 86% (+4 pts ahead of the 82% target curve) with 4 days to go; holding volume-leaning sells out ~48h early.'],
-        ['Align with competitor rate movement (£178 median)', `Local competitor set lifted rates +26% after the 3-night concert announcement, leaving our £${fromP} rate £${178 - fromP} below market.`],
-        [`Push rate, from ${strategyLabel(c.from)} to ${strategyLabel(c.to)}`, 'Applies peak event BAR anchors and closes lower-yield discount buckets across Fri 18 – Sun 20 Dec.'],
+        ['Align with competitor rate movement (£178 median)', `Local competitor set lifted rates +26% after Fall Out Boy Concert was confirmed, leaving our £${fromP} rate £${178 - fromP} below market.`],
+        [`Push rate, from ${strategyLabel(c.from)} to ${strategyLabel(c.to)}`, 'Applies peak event BAR anchors and closes lower-yield discount buckets across Fri 4 – Sun 6 Jun.'],
       ],
       central: { revpar: '+£31 / night', occ: '96% (−1 pt)', profpar: '+£48k (3 nights)' },
       stressed: {
@@ -517,7 +516,7 @@ function buildProposalBrief(c: LogicChange, fromP: number, toP: number): Proposa
         note: 'Assumes steeper price elasticity (−6 pts occupancy vs central forecast). Break-even occupancy is 79%, so Extreme Rate still beats holding Volume-leaning by +£24k.',
       },
       inactionRisk: `Holding ${strategyLabel(c.from)} (£${fromP}) sells out ~48 hours before check-in at £41 below competitor median, turning away high-willingness-to-pay event guests and leaving ~£48k revenue uncaptured.`,
-      approvalRisk: `Non-concert leisure demand on Sun 20 Dec shoulder night may show higher price resistance at £${toP}, risking 4–6 pts of occupancy, cushioned down to 79% break-even occupancy.`,
+      approvalRisk: `Non-concert leisure demand on Sun 6 Jun shoulder night may show higher price resistance at £${toP}, risking 4–6 pts of occupancy, cushioned down to 79% break-even occupancy.`,
     }
   }
 
@@ -605,6 +604,15 @@ function nearbyCluster(c: LogicChange) {
   const peers = estateHotels.filter((h) => h.region === c.region && h.name !== c.hotel).slice(0, 6)
   const km = [0.8, 1.6, 2.4, 3.5, 6.2, 8.4]
   return [{ name: c.hotel, km: 0, steps: full }, ...peers.map((h, i) => ({ name: h.name, km: km[i], steps: Math.max(1, Math.abs(full) - Math.floor((i + 1) / 2)) * Math.sign(full || 1) }))]
+}
+
+/** Site-visit demand as a multiple, such as 2.4×. Every change has a number. */
+function demandMultiple(c: LogicChange) {
+  const raw = c.signals.find(([k]) => /search/i.test(k))?.[1]
+  const found = raw?.match(/(\d+(?:\.\d+)?)\s*[×x]/i)
+  if (found) return `${Number(found[1]).toFixed(1)}×`
+  const n = 14 + (hash(c.id + 'visits') % 21)
+  return `${(n / 10).toFixed(1)}×`
 }
 
 function Flagged({ c, visitMult, occTo, ahead, up, occFrom, compPct, median, gapMkt }: { c: LogicChange; visitMult: string; occTo: number; ahead: number; up: boolean; occFrom: number; compPct: number; median: number; gapMkt: number }) {

@@ -129,8 +129,8 @@ export const scopeLevels = ['Estate View', 'Country View', 'Region View', 'City 
 export const countries = ['United Kingdom', 'Republic of Ireland', 'Germany']
 /** Seasons and events that make a scenario comparison worthwhile above city level. */
 export const areaEvents: Record<string, string> = {
-  London: 'Wembley Stadium concert series, 18–20 Dec',
-  Scotland: 'Hogmanay, 28 Dec – 2 Jan',
+  London: 'Fall Out Boy Concert, North London, 4–6 Jun',
+  Scotland: 'Stray Kids Concert, Glasgow, 30 May',
   Wales: 'Six Nations home matches, Feb',
   North: 'Christmas market weekends',
   Midlands: 'Winter trade fair season',
@@ -292,75 +292,75 @@ export const WEMBLEY = 'wembley'
 const baseLogicChanges: LogicChange[] = [
   {
     id: WEMBLEY, hotel: 'London Wembley Park', region: 'London', portfolio: 'london',
-    event: 'Event announcement at Wembley Stadium: concert series added', dates: 'Fri 18 – Sun 20 Dec',
+    event: 'Fall Out Boy Concert, North London', dates: 'Fri 4 – Sun 6 Jun',
     from: 'VR', to: 'XR', delta: 22, gbp: 30, hrs: 2, status: 'pending', requested: '08:40, Mon 14 Dec', suggestedBy: 'System',
-    signals: [sig.event('3 nights added, 90,000 capacity each'), sig.search('3.1× normal for 18–20 Dec'), sig.pace('+41% for event nights'), sig.comp('Comp set median up 26% to £178'), sig.occ('97% at current rate')],
+    signals: [sig.event('Tottenham Hotspur Stadium, North London Market'), sig.search('3.1× normal for 4–6 Jun'), sig.pace('+41% for event nights'), sig.comp('Comp set median up 26% to £178'), sig.occ('97% at current rate')],
     impact: { revpar: '+£31 per room night', occ: '−1 pt to 96%', profpar: '+£48k over 3 nights' },
-    intent: makeIntent('event', 22, fcst, 'Occupancy at 95% or above', '18–20 Dec', 'ARR on event nights'),
+    intent: makeIntent('event', 22, fcst, 'Occupancy at 95% or above', '4–6 Jun', 'ARR on event nights'),
   },
   {
-    id: 'kingscross', hotel: 'London King’s Cross', region: 'London', portfolio: 'london',
-    event: 'Christmas market demand ahead of forecast', dates: 'Sat 19 – Mon 21 Dec',
+    id: 'kingscross', hotel: 'London Edmonton', region: 'London', portfolio: 'london',
+    event: 'Stray Kids Concert, North London', dates: 'Tue 13 Jul',
     from: 'VR', to: 'R', delta: 17, gbp: 26, hrs: 5, status: 'pending_cl', requested: '05:40, Mon 14 Dec', suggestedBy: 'Tom Reid', pmBy: 'Tom Reid', pmAt: '07:12, Mon 14 Dec', pmReason: 'Event demand',
-    signals: [sig.pace('+28% for 19–21 Dec'), sig.comp('Comp set median up 14%'), sig.occ('94% at current rate')],
-    impact: { revpar: '+£22 per room night', occ: '−2 pts to 92%', profpar: '+£31k over 3 nights' },
+    signals: [sig.event('Tottenham Hotspur Stadium, North London Market'), sig.pace('+28% for 13 Jul'), sig.comp('Comp set median up 14%'), sig.occ('94% at current rate')],
+    impact: { revpar: '+£22 per room night', occ: '−2 pts to 92%', profpar: '+£31k over the night' },
   },
   {
     id: 'heathrow', hotel: 'London Heathrow', region: 'London', portfolio: 'london',
-    event: 'Airline schedule change adds late arrivals', dates: 'Tue 22 – Thu 24 Dec',
+    event: 'U2 Concert, Heathrow', dates: 'Tue 22 – Thu 24 Dec',
     from: 'V', to: 'RV', delta: 16, gbp: 15, hrs: 7, status: 'pending_cl', requested: '03:40, Mon 14 Dec', suggestedBy: 'Priya Shah', pmBy: 'Priya Shah', pmAt: '06:55, Mon 14 Dec', pmReason: 'Forecast change',
     signals: [sig.search('1.8× normal'), sig.pace('+19%'), sig.occ('92% at current rate')],
     impact: { revpar: '+£12 per room night', occ: '−2 pts to 90%', profpar: '+£18k over 3 nights' },
   },
   {
     id: 'glasgow', hotel: 'Glasgow Central', region: 'Scotland', portfolio: 'north',
-    event: 'Hogmanay pace running ahead of plan', dates: 'Wed 30 Dec – Fri 1 Jan',
+    event: 'Stray Kids Concert, Glasgow', dates: 'Sun 30 May',
     from: 'VR', to: 'R', delta: 13, gbp: 14, hrs: 6, status: 'pending', requested: '04:40, Mon 14 Dec', suggestedBy: 'System',
-    signals: [sig.pace('+24%'), sig.occ('93% at current rate')],
-    impact: { revpar: '+£11 per room night', occ: '−2 pts to 91%', profpar: '+£14k over 3 nights' },
+    signals: [sig.event('OVO Hydro, Glasgow'), sig.pace('+24%'), sig.occ('93% at current rate')],
+    impact: { revpar: '+£11 per room night', occ: '−2 pts to 91%', profpar: '+£14k over the night' },
   },
   {
-    id: 'nec', hotel: 'Birmingham NEC', region: 'Midlands', portfolio: 'midlands',
-    event: 'Exhibitor block bookings confirmed', dates: 'Fri 4 – Mon 7 Dec',
+    id: 'nec', hotel: 'Manchester Piccadilly', region: 'North', portfolio: 'north',
+    event: 'Fall Out Boy Concert, Manchester', dates: 'Thu 3 Jun',
     from: 'VR', to: 'RV', delta: 11, gbp: 13, hrs: 12, status: 'pending', requested: '22:40, Sun 13 Dec', suggestedBy: 'System',
-    signals: [sig.pace('+17%'), sig.occ('91% at current rate')],
-    impact: { revpar: '+£10 per room night', occ: '−1 pt to 90%', profpar: '+£12k over 4 nights' },
+    signals: [sig.event('Co-op Live, Manchester'), sig.pace('+17%'), sig.occ('91% at current rate')],
+    impact: { revpar: '+£10 per room night', occ: '−1 pt to 90%', profpar: '+£12k over the night' },
   },
   {
-    id: 'brighton-clocks', hotel: 'Brighton Seafront', region: 'South', portfolio: 'south',
-    event: 'Burning the Clocks on Brighton seafront', dates: 'Sun 20 – Mon 21 Dec',
+    id: 'brighton-clocks', hotel: 'London Tottenham Hale', region: 'London', portfolio: 'london',
+    event: 'U2 Concert, North London', dates: 'Fri 25 Jun',
     from: 'VR', to: 'R', delta: 15, gbp: 18, hrs: 3, status: 'pending', requested: '07:10, Mon 14 Dec', suggestedBy: 'System',
-    signals: [sig.event('Parade along the seafront, then fireworks'), sig.search('2.4× normal for 20–21 Dec'), sig.pace('+22% for event nights'), sig.occ('91% at current rate')],
-    impact: { revpar: '+£16 per room night', occ: '−1 pt to 90%', profpar: '+£9k over 2 nights' },
-    intent: makeIntent('event', 15, fcst, 'Occupancy at 90% or above', '20–21 Dec', 'ARR on event nights'),
+    signals: [sig.event('Tottenham Hotspur Stadium, additional date, North London Market'), sig.search('2.4× normal for 25 Jun'), sig.pace('+22% for event nights'), sig.occ('91% at current rate')],
+    impact: { revpar: '+£16 per room night', occ: '−1 pt to 90%', profpar: '+£9k over the night' },
+    intent: makeIntent('event', 15, fcst, 'Occupancy at 90% or above', '25 Jun', 'ARR on event nights'),
   },
   {
-    id: 'newquay-fireworks', hotel: 'Newquay Seafront', region: 'South', portfolio: 'south',
-    event: 'New Year fireworks on Newquay harbour', dates: 'Wed 30 Dec – Fri 1 Jan',
+    id: 'newquay-fireworks', hotel: 'London Kensington Olympia', region: 'London', portfolio: 'london',
+    event: 'Muse Concert, Hyde Park', dates: 'Sat 26 Jun',
     from: 'V', to: 'RV', delta: 12, gbp: 14, hrs: 8, status: 'pending', requested: '23:15, Sun 13 Dec', suggestedBy: 'System',
-    signals: [sig.event('Harbour fireworks, town at capacity'), sig.search('1.9× normal for New Year'), sig.pace('+19%'), sig.occ('88% at current rate')],
-    impact: { revpar: '+£12 per room night', occ: '−2 pts to 86%', profpar: '+£7k over 3 nights' },
-    intent: makeIntent('event', 12, fcst, 'Occupancy no more than 2 pts below baseline', '30 Dec – 1 Jan', 'ARR on New Year nights'),
+    signals: [sig.event('British Summer Time, Hyde Park'), sig.search('1.9× normal for 26 Jun'), sig.pace('+19%'), sig.occ('88% at current rate')],
+    impact: { revpar: '+£12 per room night', occ: '−2 pts to 86%', profpar: '+£7k over the night' },
+    intent: makeIntent('event', 12, fcst, 'Occupancy no more than 2 pts below baseline', '26 Jun', 'ARR on event night'),
   },
   {
     id: 'rail', hotel: 'London Waterloo', region: 'London', portfolio: 'london',
-    event: 'Rail strike cuts arrivals into Waterloo', dates: 'Tue 22 – Wed 23 Dec',
+    event: 'Fall Out Boy Concert, Central London', dates: 'Tue 22 – Wed 23 Dec',
     from: 'RV', to: 'VR', delta: -11, gbp: -18, hrs: 4, status: 'pending', requested: '06:40, Mon 14 Dec', suggestedBy: 'System',
     signals: [['Disruption', 'Mainline services into Waterloo and Euston affected'], sig.pace('−14% arrivals forecast'), sig.occ('78% at current rate')],
     impact: { revpar: '+£3 per room night', occ: '+7 pts to 85%', profpar: '+£5k over 2 nights' },
   },
   // Auto-applied within thresholds
-  { id: 'auto-york', hotel: 'York City Centre', region: 'North', portfolio: 'north', event: 'Booking pace ahead of plan', dates: 'Fri 18 – Sat 19 Dec', from: 'VR', to: 'RV', delta: 6, gbp: 6, hrs: 1, status: 'auto', requested: '09:38, Mon 14 Dec', rule: 'Booking pace vs LY ≥ +15% → push rate', signals: [sig.pace('+18%')], impact: { revpar: '+£5', occ: '−1 pt', profpar: '+£3k' }, intent: makeIntent('rate', 6, fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days') },
-  { id: 'auto-bristol', hotel: 'Bristol City Centre', region: 'South', portfolio: 'south', event: 'Soft midweek demand', dates: 'Tue 15 – Wed 16 Dec', from: 'VR', to: 'V', delta: -5, gbp: -5, hrs: 2, status: 'auto', requested: '08:42, Mon 14 Dec', rule: 'Forecast occupancy ≤ 55% → push volume', signals: [sig.occ('54%')], impact: { revpar: '+£2', occ: '+6 pts', profpar: '+£1k' }, intent: makeIntent('occupancy', 6, fcst, 'ARR no more than 10% below baseline', 'Next 14 days') },
-  { id: 'auto-leeds', hotel: 'Leeds City Centre', region: 'North', portfolio: 'north', event: 'Forecast occupancy above 92%', dates: 'Sat 19 Dec', from: 'RV', to: 'R', delta: 8, gbp: 7, hrs: 3, status: 'auto', requested: '07:30, Mon 14 Dec', rule: 'Forecast occupancy ≥ 92% → push rate', signals: [sig.occ('93%')], impact: { revpar: '+£6', occ: '−1 pt', profpar: '+£2k' }, intent: makeIntent('rate', 8, fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days') },
-  { id: 'auto-docklands', hotel: 'London Docklands', region: 'London', portfolio: 'london', event: 'Competitor rates drop', dates: 'Mon 21 Dec', from: 'VR', to: 'V', delta: -7, gbp: -9, hrs: 4, status: 'auto', requested: '06:40, Mon 14 Dec', rule: 'Competitor rate gap ≤ −8% → push volume', signals: [sig.comp('Comp set median down 9%')], impact: { revpar: '+£3', occ: '+5 pts', profpar: '+£2k' }, intent: makeIntent('comp', 3, 'Competitor set median', 'Occupancy not below baseline', 'Next 14 days') },
+  { id: 'auto-york', hotel: 'York City Centre', region: 'North', portfolio: 'north', event: 'Stray Kids Concert, York', dates: 'Fri 18 – Sat 19 Dec', from: 'VR', to: 'RV', delta: 6, gbp: 6, hrs: 1, status: 'auto', requested: '09:38, Mon 14 Dec', rule: 'Booking pace vs LY ≥ +15% → push rate', signals: [sig.pace('+18%')], impact: { revpar: '+£5', occ: '−1 pt', profpar: '+£3k' }, intent: makeIntent('rate', 6, fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days') },
+  { id: 'auto-bristol', hotel: 'Bristol City Centre', region: 'South', portfolio: 'south', event: 'Muse Concert, Bristol', dates: 'Tue 15 – Wed 16 Dec', from: 'VR', to: 'V', delta: -5, gbp: -5, hrs: 2, status: 'auto', requested: '08:42, Mon 14 Dec', rule: 'Forecast occupancy ≤ 55% → push volume', signals: [sig.occ('54%')], impact: { revpar: '+£2', occ: '+6 pts', profpar: '+£1k' }, intent: makeIntent('occupancy', 6, fcst, 'ARR no more than 10% below baseline', 'Next 14 days') },
+  { id: 'auto-leeds', hotel: 'Leeds City Centre', region: 'North', portfolio: 'north', event: 'Fall Out Boy Concert, Leeds', dates: 'Sat 19 Dec', from: 'RV', to: 'R', delta: 8, gbp: 7, hrs: 3, status: 'auto', requested: '07:30, Mon 14 Dec', rule: 'Forecast occupancy ≥ 92% → push rate', signals: [sig.occ('93%')], impact: { revpar: '+£6', occ: '−1 pt', profpar: '+£2k' }, intent: makeIntent('rate', 8, fcst, 'Occupancy no more than 2 pts below baseline', 'Next 14 days') },
+  { id: 'auto-docklands', hotel: 'London Docklands', region: 'London', portfolio: 'london', event: 'U2 Concert, Central London', dates: 'Mon 21 Dec', from: 'VR', to: 'V', delta: -7, gbp: -9, hrs: 4, status: 'auto', requested: '06:40, Mon 14 Dec', rule: 'Competitor rate gap ≤ −8% → push volume', signals: [sig.comp('Comp set median down 9%')], impact: { revpar: '+£3', occ: '+5 pts', profpar: '+£2k' }, intent: makeIntent('comp', 3, 'Competitor set median', 'Occupancy not below baseline', 'Next 14 days') },
   // Previously approved and tracked
   { id: 'tr-nec', hotel: 'Birmingham NEC', region: 'Midlands', portfolio: 'midlands', event: 'Winter trade fair', dates: '1–3 Dec', from: 'VR', to: 'R', delta: 14, gbp: 16, hrs: 0, status: 'live', requested: '24 Nov', suggestedBy: 'Dan Moss', pmBy: 'Dan Moss', pmAt: '24 Nov', clBy: 'D. Ferreira', clAt: '24 Nov', liveAt: '24 Nov', signals: [sig.pace('+22%')], impact: { revpar: '+£14', occ: '−1 pt', profpar: '+£21k' }, outcome: 'RevPAR +6.2% vs forecast', intent: makeIntent('event', 5, fcst, 'None', '1–3 Dec', 'RevPAR') },
   { id: 'tr-edinburgh', hotel: 'Edinburgh Princes St', region: 'Scotland', portfolio: 'north', event: 'New Year selling faster than last year', dates: '28–31 Dec', from: 'RV', to: 'XR', delta: 18, gbp: 26, hrs: 0, status: 'live', requested: '8 Dec', suggestedBy: 'Aisha Khan', pmBy: 'Aisha Khan', pmAt: '8 Dec', clBy: 'R. Nkemelu', clAt: '8 Dec', liveAt: '8 Dec', signals: [sig.pace('+22%')], impact: { revpar: '+£24', occ: '−1 pt', profpar: '+£38k' }, outcome: 'Pace holding at +19%', intent: makeIntent('rate', 18, 'Same period last year', 'Booking pace stays above +15% vs last year', '28–31 Dec') },
-  { id: 'tr-cardiff', hotel: 'Cardiff Bay', region: 'Wales', portfolio: 'south', event: 'Principality Stadium concert', dates: '19–21 Dec', from: 'V', to: 'R', delta: 16, gbp: 17, hrs: 0, status: 'live', requested: '10 Dec', suggestedBy: 'Tom Reid', pmBy: 'Tom Reid', pmAt: '10 Dec', clBy: 'S. Chowdhury', clAt: '10 Dec', liveAt: '10 Dec', signals: [sig.event('Concert, 74,000 capacity')], impact: { revpar: '+£15', occ: '0 pts', profpar: '+£19k' }, outcome: 'Too early to judge', intent: makeIntent('event', 16, fcst, 'Occupancy no more than 2 pts below baseline', '19–21 Dec', 'ARR on concert nights') },
+  { id: 'tr-cardiff', hotel: 'Dublin City Centre Temple Bar', region: 'Dublin', portfolio: 'ireland', event: 'Fall Out Boy Concert, Dublin', dates: 'Tue 1 Jun', from: 'V', to: 'R', delta: 16, gbp: 17, hrs: 0, status: 'live', requested: '10 Dec', suggestedBy: 'Tom Reid', pmBy: 'Tom Reid', pmAt: '10 Dec', clBy: 'S. Chowdhury', clAt: '10 Dec', liveAt: '10 Dec', signals: [sig.event('3Arena, Dublin Market')], impact: { revpar: '+£15', occ: '0 pts', profpar: '+£19k' }, outcome: 'Too early to judge', intent: makeIntent('event', 16, fcst, 'Occupancy no more than 2 pts below baseline', '1 Jun', 'ARR on concert night') },
   { id: 'tr-liverpool', hotel: 'Liverpool Albert Dock', region: 'North', portfolio: 'north', event: 'Christmas market weekends', dates: '11–13 Dec', from: 'V', to: 'RV', delta: 12, gbp: 13, hrs: 0, status: 'live', requested: '5 Dec', suggestedBy: 'Aisha Khan', pmBy: 'Aisha Khan', pmAt: '5 Dec', clBy: 'R. Nkemelu', clAt: '5 Dec', liveAt: '5 Dec', signals: [sig.pace('+17%')], impact: { revpar: '+£10', occ: '−1 pt', profpar: '+£12k' }, outcome: 'ARR +12% as intended', intent: makeIntent('rate', 12, fcst, 'Occupancy no more than 2 pts below baseline', '11–13 Dec') },
   { id: 'tr-oxford', hotel: 'Oxford Centre', region: 'South', portfolio: 'south', event: 'Weak midweek demand', dates: '14–18 Dec', from: 'VR', to: 'V', delta: -9, gbp: -10, hrs: 0, status: 'live', requested: '7 Dec', suggestedBy: 'Tom Reid', pmBy: 'Tom Reid', pmAt: '7 Dec', clBy: 'S. Chowdhury', clAt: '7 Dec', liveAt: '7 Dec', signals: [sig.occ('52% at current rate')], impact: { revpar: '+£4', occ: '+8 pts', profpar: '+£6k' }, outcome: 'Occupancy recovering', intent: makeIntent('occupancy', 8, fcst, 'ARR no more than 10% below baseline', '14–18 Dec') },
-  { id: 'tr-newcastle', hotel: 'Newcastle Quayside', region: 'North', portfolio: 'north', event: 'Match day at St James’ Park', dates: '12 Dec', from: 'RV', to: 'R', delta: 11, gbp: 12, hrs: 0, status: 'live', requested: '6 Dec', suggestedBy: 'Aisha Khan', pmBy: 'Aisha Khan', pmAt: '6 Dec', clBy: 'R. Nkemelu', clAt: '6 Dec', liveAt: '6 Dec', signals: [sig.event('Home fixture, 52,000 capacity')], impact: { revpar: '+£9', occ: '0 pts', profpar: '+£8k' }, outcome: 'Sold out at the higher rate', intent: makeIntent('event', 11, fcst, 'None', '12 Dec', 'ARR on match night') },
+  { id: 'tr-newcastle', hotel: 'Newcastle Quayside', region: 'North', portfolio: 'north', event: 'St James’ Park match, Newcastle', dates: '12 Dec', from: 'RV', to: 'R', delta: 11, gbp: 12, hrs: 0, status: 'live', requested: '6 Dec', suggestedBy: 'Aisha Khan', pmBy: 'Aisha Khan', pmAt: '6 Dec', clBy: 'R. Nkemelu', clAt: '6 Dec', liveAt: '6 Dec', signals: [sig.event('Home fixture, 52,000 capacity')], impact: { revpar: '+£9', occ: '0 pts', profpar: '+£8k' }, outcome: 'Sold out at the higher rate', intent: makeIntent('event', 11, fcst, 'None', '12 Dec', 'ARR on match night') },
 ]
 
 // For the demo, the engine handles the vast majority of changes: only a few need a person.
@@ -375,8 +375,24 @@ const autoRules: [string, string, ObjKey, string][] = [
   ['Booking pace ahead of last year', 'Booking pace vs LY ≥ +15% → push rate', 'rate', 'RV'],
   ['Competitor rates drop', 'Competitor rate gap ≤ −8% → push volume', 'comp', 'V'],
 ]
+const CONCERT_ACTS = ['Fall Out Boy', 'Stray Kids', 'U2', 'Muse']
+
+/** Same shape as the approval spikes: the act, then Concert, then a short place. */
+function concertSpike(h: { name: string; city?: string; region: string }, i: number) {
+  const act = CONCERT_ACTS[Math.abs(i) % CONCERT_ACTS.length]
+  let place = h.city ?? h.name.split(' ')[0]
+  if (h.region === 'London' || place === 'Central London') {
+    if (/heathrow|gatwick|stansted|luton|airport/i.test(h.name)) place = 'Heathrow'
+    else if (/wembley|tottenham|edmonton|enfield|hendon|harrow|brent|neasden|willesden|finchley|barnet/i.test(h.name)) place = 'North London'
+    else if (/kensington|hyde|olympia|paddington|marylebone/i.test(h.name)) place = 'Hyde Park'
+    else place = 'Central London'
+  }
+  return `${act} Concert, ${place}`
+}
+
 const generatedAuto: LogicChange[] = estateHotels.slice(0, 125).map((h, i) => {
-  const [event, rule, obj, to] = autoRules[i % autoRules.length]
+  const [, rule, obj, to] = autoRules[i % autoRules.length]
+  const event = concertSpike(h, i)
   const delta = ((i * 7) % 7 + 3) * (to === 'V' ? -1 : 1)
   const gbp = Math.round(delta * 0.9)
   const hh = String(9 - (i % 8)).padStart(2, '0')
@@ -432,7 +448,7 @@ export function impactedHotels(id: string) {
 /** Fictitious count of hotels inside that radius. Wembley is the worked example. */
 export function regionImpact(c: { id: string; hotel: string }) {
   const km = impactKm(c.id)
-  const place = c.id === WEMBLEY ? 'Wembley' : c.hotel
+  const place = c.id === WEMBLEY ? 'North London' : c.hotel
   return `${impactedHotels(c.id)} hotels within ${km}km of ${place} expected to be impacted`
 }
 
@@ -597,8 +613,8 @@ export const journeys = {
     steps: ['User sees Coastal underperforming', 'User opens Coastal in Workspace', 'User builds a change for the hotels priced above demand'],
   },
   2: {
-    title: 'React to an event at London Wembley Park',
-    steps: ['User opens landing page', 'User opens the Wembley change', 'User approves', 'Commercial lead gets an email', 'Commercial lead approves', '+1 hour: change is live', '+14 days: user confirms the effect'],
+    title: 'React to Fall Out Boy Concert, North London',
+    steps: ['User opens landing page', 'User opens the Fall Out Boy change', 'User approves', 'Commercial lead gets an email', 'Commercial lead approves', '+1 hour: change is live', '+14 days: user confirms the effect'],
   },
 } as const
 export type Journey = keyof typeof journeys

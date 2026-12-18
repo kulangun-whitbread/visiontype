@@ -27,12 +27,12 @@ Open question: whether segments should stay fixed, or whether users can define t
 | Metric | Drill-down |
 |---|---|
 | Flex rate | **Price anchors** (Volume, Rate, Cap vs last year, and whether set off-model). **Price bands** (share of site nights overpriced / priced correctly / underpriced, by band). **Discount model** (share of room nights on discounted rates, and ARR dilution). |
-| Pace | **By channel** (pickup vs last year in each sales channel, plus how many site nights are stalled by OTA restrictions). |
-| Occupancy | **By day of week** (where the gap to last year sits, with flex rate alongside). |
+| Pace | **By channel**. Share of rooms last year, share of rooms this year, and pace in points (this year minus last year). Groups are Direct, OTAs, and Other. TMC sits under Other. There is no Position column. |
+| Occupancy | **Occupancy curve vs required**. The key matches the other charts: dashed required, light last year, solid this year. |
 
 ## 4. The rules
 
-Each rule is tested against every hotel in view. A card shows when at least one hotel meets it, ranked by urgency then by number of hotels. "Build a change" is pre-loaded with only the hotels that meet the rule.
+Each rule is tested against every hotel in view. A card shows when at least one hotel meets it, ranked by urgency then by number of hotels. "Build a change" is pre-loaded with only the hotels that meet the rule. Cards about selling demand too cheap are marked **Spill**. Cards about rooms left empty because the rate is too high are marked **Spoil**. IR7 and IR8 are neither.
 
 | ID | Urgency | If (all must be true) | Then | Next step | Digest basis |
 |---|---|---|---|---|---|

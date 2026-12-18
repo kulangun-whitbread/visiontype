@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ArrowUpRight, Ban, BellRing, Building2, CalendarDays, ChevronDown, ChevronRight, Info, Check, Search, CircleCheck, Gauge, History, Link2, Lock, Radio, ShieldAlert, SlidersHorizontal, Sparkles, TrendingUp, TriangleAlert, Undo2, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpRight, Ban, BellRing, Building2, CalendarDays, ChevronDown, ChevronRight, Info, Check, Search, CircleCheck, Gauge, History, Link2, Lock, Radio, ShieldAlert, SlidersHorizontal, Sparkles, TrendingUp, Undo2, X } from 'lucide-react'
 import { codeOrder, plainEvent, strategyLabel, type AppState, type Code, type SetState } from '../data'
 import { awaitingText, approvalNeed, channels, clFor, effStatus, estateHotels, hash, inPortfolio, isMine, models, openHours, overBy, portfolioOf, regionImpact, scopeOf, who, recentMoves, sortChanges, WEMBLEY, type LogicChange, type LStatus, type Thresholds } from '../flow'
 import { periodMatchesLabel } from '../period'
@@ -42,17 +42,17 @@ export function DecisionStats({ st }: { st: AppState }) {
   const { groups, labels } = decisionGroups(st)
   const list = st.lchanges.filter((c) => inPortfolio(c, st.portfolio))
   return (
-    <dl className="flex items-center divide-x divide-gray-200">
+    <div className="flex flex-wrap items-stretch justify-end gap-2">
       {labels.filter(([k]) => k !== 'all').map(([k, l]) => {
         const n = list.filter(groups[k]).length
         return (
-          <div key={k} className="px-5 first:pl-0 last:pr-0">
-            <dd className={cx('text-[22px] leading-none font-semibold tracking-tight tabular', k === 'mine' && n ? 'text-red-600' : 'text-gray-900')}>{n}</dd>
-            <dt className="mt-1 text-xs text-gray-500">{l}</dt>
+          <div key={k} className="flex min-w-[9.5rem] flex-col gap-1 rounded-xl border border-gray-200 bg-surface p-3.5">
+            <span className="eyebrow">{l}</span>
+            <span className={cx('text-[22px] leading-none font-semibold tracking-tight tabular', k === 'mine' && n ? 'text-red-600' : 'text-gray-900')}>{n}</span>
           </div>
         )
       })}
-    </dl>
+    </div>
   )
 }
 
@@ -291,7 +291,7 @@ function Detail({ c, st, set, meName }: P & { c: LogicChange; meName: string }) 
       <Card>
         {mine && <ActionArea onRemove={() => setRemoving(true)} c={c} st={st} set={set} es={es} mine={mine} need={need} notify={notify} approveCL={approveCL} reject={reject} withdraw={withdraw} story={story} />}
         <div className="flex flex-col gap-7 p-6">
-        <ApprovalBanner c={c} es={es} t={t} need={need} o={o} cl={cl} />
+        <ApprovalBanner c={c} es={es} t={t} o={o} />
 
         <section>
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -934,7 +934,7 @@ function NearbyPane({ c, onClose }: { c: LogicChange; onClose: () => void }) {
   )
 }
 
-function ApprovalBanner({ c, es, t, need, o, cl }: { c: LogicChange; es: LStatus; t: Thresholds; need: 'none' | 'pm' | 'cl'; o: { stage: string; th: number; over: number }; cl: string }) {
+function ApprovalBanner({ c, es, t, o }: { c: LogicChange; es: LStatus; t: Thresholds; o: { stage: string; th: number; over: number } }) {
   if (es === 'auto') {
     return (
       <div className="flex gap-3 rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-[13px] leading-relaxed text-gray-700">
@@ -943,40 +943,17 @@ function ApprovalBanner({ c, es, t, need, o, cl }: { c: LogicChange; es: LStatus
       </div>
     )
   }
-  const done = ['processing', 'live'].includes(c.status)
-  if (c.removal) {
-    return (
-      <div className={cx('flex gap-3 rounded-xl border px-4 py-3 text-[13px] leading-relaxed', done ? 'border-emerald-200 bg-emerald-50/60 text-gray-800' : 'border-amber-200 bg-amber-50 text-amber-950')}>
-        {done ? <CircleCheck className="mt-0.5 size-4 flex-none text-emerald-600" /> : <TriangleAlert className="mt-0.5 size-4 flex-none text-amber-600" />}
-        <div>
-          {done
-            ? <><b className="font-semibold">Hotel removal approved:</b> {c.hotel} is being withdrawn from sale.{c.clBy ? <> Approved by {c.clBy} at {c.clAt}.</> : null}</>
-            : <><b className="font-semibold">Approval required:</b> taking a hotel off sale always needs {c.status === 'pending' ? 'a pricing manager' : `${cl}, the commercial lead,`} to approve it, whatever its size.{c.pmBy && <> Requested by {c.pmBy} at {c.pmAt}{c.pmReason && <>, reason: {c.pmReason}</>}.</>}</>}
-        </div>
-      </div>
-    )
-  }
+  // People open Decisions because something needs them. The amber "approval required" note is not repeated here.
+  if (c.status === 'pending' || c.status === 'pending_cl') return null
+  const returned = c.status === 'returned' || c.status === 'rejected'
   return (
-    <div className={cx('flex gap-3 rounded-xl border px-4 py-3 text-[13px] leading-relaxed', done ? 'border-emerald-200 bg-emerald-50/60 text-gray-800' : 'border-amber-200 bg-amber-50 text-amber-950')}>
-      {done ? <CircleCheck className="mt-0.5 size-4 flex-none text-emerald-600" /> : <TriangleAlert className="mt-0.5 size-4 flex-none text-amber-600" />}
+    <div className={cx('flex gap-3 rounded-xl border px-4 py-3 text-[13px] leading-relaxed', returned ? 'border-gray-200 bg-gray-50 text-gray-700' : 'border-emerald-200 bg-emerald-50/60 text-gray-800')}>
+      <CircleCheck className={cx('mt-0.5 size-4 flex-none', returned ? 'text-gray-400' : 'text-emerald-600')} />
       <div>
-        {c.status === 'pending' ? (
-          <>
-            <b className="font-semibold">Approval required:</b> {c.delta > 0 ? '+' : '−'}{Math.abs(c.delta)}% exceeds your {t.pm}% limit
-            {need === 'cl' ? <> and the commercial lead&apos;s {t.cl}% limit. {cl} approves next.</> : '.'}
-          </>
-        ) : c.status === 'pending_cl' ? (
-          <>
-            <b className="font-semibold">Commercial lead approval required:</b> {c.delta > 0 ? '+' : '−'}{Math.abs(c.delta)}% exceeds the {o.th}% {o.stage === 'cl' ? 'commercial lead' : 'approval'} limit by +{o.over} pts
-            {o.stage === 'pm' && <>, and a pricing manager submitted it so a second person approves</>}.{' '}
-            {c.pmBy && <>{c.revisedBy ? `Revised as version ${c.version} by ${c.revisedBy}` : `Suggested by ${c.pmBy} at ${c.pmAt}`}{c.pmReason && <>, reason: {c.pmReason}</>}.</>}
-          </>
-        ) : (
-          <>
-            <b className="font-semibold">{c.status === 'returned' || c.status === 'rejected' ? 'Proposal returned:' : 'Proposal approved:'}</b> {c.delta > 0 ? '+' : '−'}{Math.abs(c.delta)}% strategy move ({o.over} pts above the {o.th}% limit).{' '}
-            {c.clBy ? <>Approved by {c.clBy} at {c.clAt}.</> : c.returnReason ? <>{c.returnReason}.</> : null}
-          </>
-        )}
+        {c.removal
+          ? <><b className="font-semibold">Hotel removal approved:</b> {c.hotel} is being withdrawn from sale.{c.clBy ? <> Approved by {c.clBy} at {c.clAt}.</> : null}</>
+          : <><b className="font-semibold">{c.status === 'returned' || c.status === 'rejected' ? 'Proposal returned:' : 'Proposal approved:'}</b> {c.delta > 0 ? '+' : '−'}{Math.abs(c.delta)}% strategy move ({o.over} pts above the {o.th}% limit).{' '}
+            {c.clBy ? <>Approved by {c.clBy} at {c.clAt}.</> : c.returnReason ? <>{c.returnReason}.</> : null}</>}
       </div>
     </div>
   )

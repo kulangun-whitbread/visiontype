@@ -100,7 +100,7 @@ Other ways of explaining the bar were considered:
 - **1D · Key bar.** The clearest. The key has the same shape, colours, and position as the bars beneath it, so people read the first bar and the rest follow. It also uses "Underpriced" and "Overpriced", which make sense on their own, where "Under" and "Over" invite "under what?" again.
 - **1C · Labels per row.** The most explicit, since every row explains itself. The cost is noise: the same three words repeated on every row, and about 12px more height per row. It is a good first release, and the labels could be dropped once people have learned the chart.
 - **1A · Key in the heading.** Compact, but the key is small and some distance from the bars, so the eye has to jump. It may also wrap if the column is narrow, and "Under" and "Over" bring back the referent problem. This is the key the table uses now, kept short so the bars themselves can carry the percentages.
-- **1B · Tooltip.** On its own it stays hidden until someone hovers, and it does not work on touch screens, so the key stays visible. The note opens from the Pricing health column heading only, not from each row. It says Pricing health is the percentage of hotels priced below, in line with, or above the base rate. Under is priced below the base rate. In line is priced at or close to the base rate. Over is priced above the base rate. MW is midweek, Monday to Friday. WE is weekend, Saturday and Sunday.
+- **1B · Tooltip.** On its own it stays hidden until someone hovers, and it does not work on touch screens, so the key stays visible. A small information icon beside the Pricing health heading opens the note. It does not open from each row. It says Pricing health is the percentage of hotels priced below, in line with, or above the base rate. Under is priced below the base rate. In line is priced at or close to the base rate. Over is priced above the base rate. MW is midweek, Monday to Friday. WE is weekend, Saturday and Sunday.
 
 Only the delta on the metric columns is coloured. The main figure stays the default text colour. Positive is green, negative is red, flat is black.
 
@@ -120,7 +120,7 @@ The line under the portfolio name is the filter, for example **Feb 2027 · 110 h
 
 Off model stays a share on either side. The curves keep both comparison lines. The line being scored is the heavier one in the key, and the chart note names it. On the revenue chart, the badge is the gap to last year, or the booked share of the forecast.
 
-Insights is one accordion, closed until opened. The lightbulb sits to the right of the word Insights. The panel is two combined observations, not one card per metric.
+Insights sits above the chart and stays open. The lightbulb sits to the right of the word Insights. A card is marked Spill or Spoil. Spill is demand sold too cheap. Spoil is rooms left empty because the rate is too high. The screen uses the mark only. The panel is two combined observations, not one card per metric.
 
 There is no map in Workspace. The Table / Map switch and the heat map are gone. The hotel list is the way through the estate. Maps elsewhere in the product, such as the portfolio map on the logic screen, are unchanged.
 
@@ -148,6 +148,12 @@ The Revenue vs forecast table no longer has a rate-vs-forecast row. Position is 
 The hotels list under the metric charts has no Position column. Ahead, on track, and behind are the colour of the delta. That column is **vs last year** or **vs forecast**, matching Compare with, and the label stays on one line.
 
 Flex rate drills into Price bands and the Discount model. There is no Price anchors tab.
+
+### Pace by channel
+
+Pace vs last year shows how far each channel's share of rooms has moved since last year, in percentage points. It is the channel's share of rooms this year minus its share last year for the same period: for Booking.com, 10.0% − 12.6% = −2.6 pts. The table shows both shares side by side, so the subtraction can be read straight across and nothing has to be taken on trust. Channels sit in three groups (Direct, OTAs, and Other), and each group row follows the same rule. Its share is the sum of its channels' shares, and its pace is its share this year minus its share last year, which also equals the sum of its channels' pace (OTAs: −2.6 + −1.8 + 1.1 = −3.3 pts). Because shares of all rooms total 100% in both years, pace across all channels nets to zero: whatever one group loses, another gains. That is why a group can fall while one of its channels rises, as TMC does within Other, and why pace is in points, not percent: it measures a shift in the mix of rooms, not growth in room nights. A positive figure means the channel takes a larger share of rooms than last year, and a negative figure a smaller share. It does not by itself say whether the channel sold more or fewer rooms, because the total can change too. Figures are rounded to one decimal place, so a group can differ from the sum of its displayed channels by 0.1 pts.
+
+TMC is a travel management company. It sits under Other, with Groups and Offline, not under OTAs. The columns are Channel, Share of rooms LY, Share of rooms TY, and Pace vs LY. There is no Position column. Falling, holding, and gaining are the colour of the pace figure: negative, flat, and positive. The rows are ordered by share of rooms this year, largest first, within each group and across the three groups. The column stays Pace vs LY when Compare with is Forecast, because the figure is a shift in mix against last year, not against the forecast.
 
 ## Decisions
 

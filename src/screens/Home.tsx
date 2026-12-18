@@ -1,5 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react'
-import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, BellRing, ChevronRight, TriangleAlert } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpDown, BellRing, ChevronRight, Info, TriangleAlert } from 'lucide-react'
 import { plainEvent, type AppState, type SetState } from '../data'
 import { ABERDEEN, hash, effStatus, estateHotels, impactedHotels, inPortfolio, intentShort, isMine, openHours, portfolioOf, sortChanges, WEMBLEY, type LogicChange } from '../flow'
 import { Badge, BaselineControl, Card, cx } from '../components/ui'
@@ -444,7 +444,7 @@ function HealthTip({ children, className }: { children: ReactNode; className?: s
   }
   return (
     <span
-      className={cx('cursor-help', className)}
+      className={className}
       onMouseEnter={(e) => place(e.currentTarget)}
       onMouseLeave={() => setPos(null)}
       onFocus={(e) => place(e.currentTarget)}
@@ -582,10 +582,17 @@ function PerformanceSection({ st, set }: P) {
               <PerfSort k="occ" label={fcst ? 'Occupancy vs forecast' : 'Occupancy vs LY'} hint="On the books" icon sort={sort} onSort={onSort} className="justify-self-end" />
               <PerfSort k="flex" label={fcst ? 'Flex Rate vs forecast' : 'Flex Rate vs LY'} icon sort={sort} onSort={onSort} className="justify-self-end" />
               <PerfSort k="pace" label={fcst ? 'Net Pace vs forecast' : 'Net Pace vs LY'} icon sort={sort} onSort={onSort} className="justify-self-end" />
-              <HealthTip className="flex items-center justify-end justify-self-end gap-3">
-                <span className="eyebrow">Pricing health</span>
+              <span className="flex items-center justify-end justify-self-end gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <span className="eyebrow">Pricing health</span>
+                  <HealthTip>
+                    <button type="button" aria-label="About pricing health" className="flex cursor-help items-center rounded-full text-gray-400 hover:text-gray-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600">
+                      <Info className="size-3.5" strokeWidth={2} />
+                    </button>
+                  </HealthTip>
+                </span>
                 <HealthKey />
-              </HealthTip>
+              </span>
               <span />
             </div>
             {shownSeg.length === 0 && <div className="py-8 text-center text-sm text-gray-500">No location types in this portfolio.</div>}

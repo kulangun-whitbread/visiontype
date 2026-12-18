@@ -195,7 +195,6 @@ function Explore({ st, set }: P) {
   }
   const setRegions = (v: Set<string>) => upd({ regions: [...v], cities: f.cities.filter((c) => !v.size || pool.some((h) => v.has(h.region) && cityOf(h) === c)) })
   const setCities = (v: Set<string>) => upd({ cities: [...v] })
-  const setSegments = (v: string[]) => upd({ segments: v })
   // Ticked hotels live in app state so the Build a change button on the title row can name them.
   const picked = new Set(st.wsPicked)
   const setPicked = (v: Set<string>) => set({ wsPicked: [...v] })
@@ -207,6 +206,21 @@ function Explore({ st, set }: P) {
   const level = scope.length
   const listPath = level === 4 ? scope.slice(0, 3) : scope
   const scoped = pool.filter((h) => inPath(h, listPath))
+  // Choosing a location type selects every hotel in that type, so Select all is on and Build a change can name the count.
+  const setSegments = (v: string[]) => {
+    const names = v.length
+      ? scoped.filter((h) =>
+          (!q || [h.name, cityOf(h), h.region].some((s) => s.toLowerCase().includes(q.toLowerCase()))) &&
+          v.includes(segmentOf(h)) &&
+          (!f.countries?.length || countrySel.has(countryOf(h))) &&
+          (!regions.size || regions.has(h.region)) &&
+          (!cities.size || cities.has(cityOf(h))) &&
+          (!tiers.size || tiers.has(tierOf(h))) &&
+          (!stats.size || stats.has(statusOf(h.gap)))
+        ).map((h) => h.name)
+      : []
+    set({ wsFilter: { ...f, view: null, segments: v }, wsPicked: names })
+  }
   // The facets also narrow what the viewing pane summarises.
   const paneHotels = paneOf(st)
   const drill = (path: string[], hotel?: string) => set({ wsPicked: [], wsScope: path, reviseOf: null, ...(hotel ? { wsHotel: hotel } : {}) })
@@ -392,7 +406,7 @@ function HotelView({ st, set, period, onBuild }: { st: AppState; set: SetState; 
         <CompareWith st={st} set={set} />
       </div>
 
-      <div className="mt-5"><InsightsBlock key={h.name + (st.wsLens ?? '') + (st.wsTab ?? '')} hotels={[h]} set={set} seed={h.name} lens0={st.wsLens} tab0={st.wsTab} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor(h.name + period, h.occ, h.gap, tier)} dates={periodRange(period) || periodLabel(period)} showPast paired baseline={st.baseline} />} /></div>
+      <div className="mt-5"><InsightsBlock key={h.name + (st.wsLens ?? '') + (st.wsTab ?? '')} hotels={[h]} set={set} seed={h.name} lens0={st.wsLens} tab0={st.wsTab} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor(h.name + period, h.occ, h.gap, tier)} dates={periodRange(period) || periodLabel(period)} showPast baseline={st.baseline} />} /></div>
 
       <div className="mt-7 border-t border-gray-100 pt-7">
         <b className="text-sm font-semibold text-gray-900">Why it is {h.gap < 0 ? 'below' : 'above'} target</b>
@@ -548,7 +562,7 @@ function ScopeView({ st, hotels, filtered, viewName, scope, period, drill, set, 
           {event && <span className="max-w-xs text-right text-xs text-gray-500">{event}</span>}
         </div>
       </div>
-      <div className="mt-5"><InsightsBlock key={title + hotels.length} hotels={hotels} set={set} seed={title + period} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor(areaTitle + period, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${title}`} showPast={false} paired baseline={st.baseline} />} /></div>
+      <div className="mt-5"><InsightsBlock key={title + hotels.length} hotels={hotels} set={set} seed={title + period} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor(areaTitle + period, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${title}`} showPast={false} baseline={st.baseline} />} /></div>
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">{childName} <span className="font-normal text-gray-500 tabular">{rows.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">
@@ -586,7 +600,7 @@ function GroupView({ st, hotels, period, onClear, set, onBuild }: P & { hotels: 
           <Button variant="ghost" size="sm" onClick={onClear}>Clear selection</Button>
         </div>
       </div>
-      <div className="mt-5"><InsightsBlock key={"group" + hotels.map((h) => h.name).join()} hotels={hotels} set={set} seed={"selection" + period + hotels.length} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor("selection" + period + hotels.length, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${hotels.length} hotels`} showPast={false} paired baseline={st.baseline} />} /></div>
+      <div className="mt-5"><InsightsBlock key={"group" + hotels.map((h) => h.name).join()} hotels={hotels} set={set} seed={"selection" + period + hotels.length} lens0={lens} onLens={setLens} onBuild={onBuild} baseline={st.baseline} occExtra={<OccupancyCurve d={occCurveFor("selection" + period + hotels.length, occ, gap)} dates={`${periodRange(period) || periodLabel(period)} · ${hotels.length} hotels`} showPast={false} baseline={st.baseline} />} /></div>
       <div className="mt-7 border-t border-gray-100 pt-7">
         <div className="mb-3 text-sm font-semibold text-gray-900">Hotels <span className="font-normal text-gray-500 tabular">{hotels.length}</span></div>
         <div className="scroll-visible max-h-[300px] overflow-y-auto pr-1">

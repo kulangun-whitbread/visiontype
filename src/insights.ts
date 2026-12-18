@@ -1,5 +1,5 @@
 import type { Baseline } from './data'
-import { channels, hash, type EstateHotel } from './flow'
+import { hash, type EstateHotel } from './flow'
 
 /* ---------------------------------------------------------------------------
  * Segments, the 3x3x3 trading position and the insight rules.
@@ -250,6 +250,8 @@ export interface Rule {
   also?: Lens[]
   /** Higher is more urgent. */
   sev: 1 | 2 | 3
+  /** Spill is demand sold too cheap. Spoil is rooms left empty because the rate is too high. */
+  focus?: 'Spill' | 'Spoil'
   test: (t: Trading) => boolean
 }
 
@@ -260,42 +262,42 @@ export const CORRECT_MIN = 60
 
 export const rules: Rule[] = [
   {
-    id: 'IR1', sev: 3, action: 'build', lens: 'flex', also: ['rev', 'off'],
+    id: 'IR1', sev: 3, focus: 'Spoil', action: 'build', lens: 'flex', also: ['rev', 'off'],
     title: 'Rate is down but demand has not responded',
     when: `Flex rate is back, occupancy is behind and pace is not gaining`,
     then: 'Rate cuts are not buying volume. Review the price anchors: check for off-model anchors holding rates down, then reset the anchors.',
     test: (t) => t.flexState === 'Back' && t.occState === 'Behind' && t.paceState !== 'Gaining',
   },
   {
-    id: 'IR2', sev: 3, action: 'build', lens: 'flex', also: ['occ', 'rev'],
+    id: 'IR2', sev: 3, focus: 'Spoil', action: 'build', lens: 'flex', also: ['occ', 'rev'],
     title: 'Priced above current demand',
     when: 'Flex rate is up, occupancy is behind and pace is falling',
     then: 'Invest on the soft site nights (weekends and short lead first) with targeted anchor reductions, not broad discounting.',
     test: (t) => t.flexState === 'Up' && t.occState === 'Behind' && t.paceState === 'Falling',
   },
   {
-    id: 'IR3', sev: 2, action: 'build', lens: 'flex',
+    id: 'IR3', sev: 2, focus: 'Spill', action: 'build', lens: 'flex',
     title: 'Strong demand, rate not keeping up',
     when: 'Occupancy is ahead, pace is gaining and flex rate is not up',
     then: 'Raise anchors on qualifying site nights to avoid spilling demand at a low rate.',
     test: (t) => t.occState === 'Ahead' && t.paceState === 'Gaining' && t.flexState !== 'Up',
   },
   {
-    id: 'IR4', sev: 2, action: 'build', lens: 'pace', also: ['occ'],
+    id: 'IR4', sev: 2, focus: 'Spoil', action: 'build', lens: 'pace', also: ['occ'],
     title: 'OTA restrictions may be holding demand back',
     when: `Occupancy is behind or pace is falling, forecast is under ${OTA_OCC_LINE}% and ${OTA_STALL_MIN}%+ of site nights are stalled`,
     then: 'Open up to OTAs on the stalled nights: relax share caps and minimum length of stay, then watch cancellations.',
     test: (t) => (t.occState === 'Behind' || t.paceState === 'Falling') && t.fcst < OTA_OCC_LINE && t.stall >= OTA_STALL_MIN,
   },
   {
-    id: 'IR5', sev: 1, action: 'build', lens: 'pace',
+    id: 'IR5', sev: 1, focus: 'Spill', action: 'build', lens: 'pace',
     title: 'Protect rate at high occupancy',
     when: `Occupancy is ahead and forecast is ${OTA_OCC_LINE}%+`,
     then: 'Keep OTA restrictions in place so direct and higher-rate demand can fill the remaining rooms.',
     test: (t) => t.occState === 'Ahead' && t.fcst >= OTA_OCC_LINE,
   },
   {
-    id: 'IR6', sev: 2, action: 'build', lens: 'flex', also: ['rev'],
+    id: 'IR6', sev: 2, focus: 'Spill', action: 'build', lens: 'flex', also: ['rev'],
     title: 'Discounting is diluting rate',
     when: `Occupancy is not behind, flex rate is back and over ${DISCOUNT_MAX}% of room nights are on discounted rates`,
     then: 'Tighten the discount model: close the lowest discount class and shorten promotion windows.',
@@ -345,14 +347,44 @@ export interface Drill {
   anchors: { label: string; now: number; ly: number; off: boolean }[]
   bands: { label: string; share: number; over: number; correct: number; under: number }[]
   discounts: { label: string; share: number; vsFlex: number; shareYoY: number }[]
-  channels: { name: string; share: number; pace: number; ota: boolean }[]
   dow: { d: string; occ: number; flex: number }[]
   /** Occupancy and rate contributions. They sum to revenue vs forecast. */
   revenue: { label: string; note: string; money: number }[]
 }
 
-const otas = ['Expedia', 'Booking.com', 'TMC', 'Other OTA']
-const chanShare = [38, 12, 8, 5, 6, 4, 9, 10, 3, 3, 2]
+/**
+ * Share of rooms by channel, last year and this year.
+ * Pace is this year's share minus last year's. TMC is a travel management company, so it sits under Other, not OTAs.
+ * Group shares are the sum of their channels, so they are not stored here.
+ */
+export const paceByChannel: { name: string; channels: { name: string; ly: number; ty: number }[] }[] = [
+  {
+    name: 'Direct',
+    channels: [
+      { name: 'PI Direct Website', ly: 35.0, ty: 38.0 },
+      { name: 'PI Direct App', ly: 11.5, ty: 12.0 },
+      { name: 'PI Business', ly: 7.7, ty: 8.0 },
+      { name: 'CCC', ly: 6.3, ty: 6.0 },
+      { name: 'Front Desk/Other', ly: 4.1, ty: 4.0 },
+    ],
+  },
+  {
+    name: 'OTAs',
+    channels: [
+      { name: 'Booking.com', ly: 12.6, ty: 10.0 },
+      { name: 'Expedia', ly: 10.8, ty: 9.0 },
+      { name: 'Other OTA', ly: 1.9, ty: 3.0 },
+    ],
+  },
+  {
+    name: 'Other',
+    channels: [
+      { name: 'Groups', ly: 5.2, ty: 5.0 },
+      { name: 'TMC', ly: 2.8, ty: 3.0 },
+      { name: 'Offline', ly: 2.1, ty: 2.0 },
+    ],
+  },
+]
 
 /** Example breakdowns behind the three headline metrics, for one hotel or a group. */
 export function drillFor(seed: string, t: Trading): Drill {
@@ -377,11 +409,6 @@ export function drillFor(seed: string, t: Trading): Drill {
     vsFlex: (vs as number) + Math.round(r('dv' + i, 4)),
     shareYoY: r1(-t.flexYoY * 0.3 + r('dy' + i, 3)),
   }))
-  const total = chanShare.reduce((a, b) => a + b, 0)
-  const chans = channels.map((name, i) => {
-    const ota = otas.includes(name)
-    return { name: name as string, share: Math.round((chanShare[i] / total) * 100), pace: r1(t.paceYoY + r('ch' + name, 5) - (ota && t.stall >= OTA_STALL_MIN ? 1.2 : 0)), ota }
-  })
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
   const dow = days.map((d, i) => ({
     d,
@@ -396,7 +423,7 @@ export function drillFor(seed: string, t: Trading): Drill {
   const revenue = [
     { label: 'Occupancy vs forecast', note: fmtPts(t.occYoY), money: occPart },
   ]
-  return { anchors, bands, discounts, channels: chans, dow, revenue }
+  return { anchors, bands, discounts, dow, revenue }
 }
 
 function spread(total: number, n: number, seed: string) {

@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { ArrowRight, ChevronDown, Lightbulb, SlidersHorizontal } from 'lucide-react'
+import { ArrowDown, ArrowRight, Lightbulb, SlidersHorizontal } from 'lucide-react'
 import { FlexChart, OffModelChart, PaceChart, RevenueChart } from './MetricCharts'
 import type { SetState, Variant } from '../data'
 import type { EstateHotel } from '../flow'
 import type { Baseline } from '../data'
-import { bands, drillFor, fmtPct, fmtPts, fmtRev, insightsFor, offModelOf, offWeeks, scored, segmentRows, tradingFor, type FlexState, type Lens, type OccState, type PaceState, type Trading } from '../insights'
+import { bands, drillFor, fmtPct, fmtPts, fmtRev, insightsFor, offModelOf, offWeeks, paceByChannel, scored, segmentRows, tradingFor, type FlexState, type Lens, type OccState, type PaceState, type Trading } from '../insights'
 import { Badge, Button, Card, cx } from './ui'
 
 /* ------------------------------ 3x3x3 position ------------------------------ */
@@ -90,9 +90,6 @@ const rowStyle = (n: number) => ({ gridTemplateColumns: `minmax(0,1.6fr) ${Array
 function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra, baseline }: { lens: Lens; t: Trading; seed: string; many: boolean; hotels: EstateHotel[]; tab0?: 'anchors' | 'bands' | 'discounts' | null; occExtra?: React.ReactNode; baseline: Baseline }) {
   const d = drillFor(seed, t)
   const gap = scored(t, baseline)
-  const occShift = gap.occ - t.occYoY
-  const flexShift = gap.flex - t.flexYoY
-  const paceShift = gap.pace - t.paceYoY
   const [flexTab, setFlexTab] = useState<'bands' | 'discounts'>(tab0 === 'discounts' ? 'discounts' : 'bands')
   const [offTab, setOffTab] = useState<'where' | 'week'>('where')
   const avg = many ? 'Average across the hotels in view. ' : ''
@@ -255,61 +252,55 @@ function Drilldown({ lens, t, seed, many, hotels, tab0, occExtra, baseline }: { 
   }
 
   if (lens === 'pace') {
-    const rows = [...d.channels].sort((a, b) => a.pace - b.pace)
+    const share = (n: number) => `${n.toFixed(1)}%`
+    const sum = (ns: number[]) => Math.round(ns.reduce((a, b) => a + b, 0) * 10) / 10
+    const paceOf = (ly: number, ty: number) => Math.round((ty - ly) * 10) / 10
     return (
       <div>
         <PaceChart seed={seed} hotels={hotels} paceYoY={t.paceYoY} baseline={baseline} />
         <div className="mt-8 border-t border-gray-100 pt-6">
-        <div className="text-[15px] font-semibold leading-5 text-gray-900">Pace by channel</div>
-        <div className="mt-1.5 text-xs text-gray-500">{avg}Pickup {vs} in each sales channel, weakest first. {t.stall}% of site nights are stalled by OTA restrictions.</div>
-        <div className="mt-4">
-          <Head cols={['Channel', 'Share of rooms', `Pace ${vs}`, 'Position']} />
-          {rows.map((c) => {
-            const pace = Math.round((c.pace + paceShift) * 10) / 10
-            const s = pace >= 0.5 ? 'Gaining' : pace <= -0.5 ? 'Falling' : 'Holding'
-            return (
-              <div key={c.name} className={rowCls} style={rowStyle(4)}>
-                <span className="font-medium text-gray-900">{c.name}{c.ota && <span className="ml-1.5 text-[11px] font-normal text-gray-500">OTA</span>}</span><span className="text-right text-gray-600">{c.share}%</span>
-                <span className={cx('text-right font-semibold', tone(pace))}>{fmtPts(pace)}</span>
-                <span className="text-right"><Badge variant={paceTone[s as PaceState]}>{s}</Badge></span>
-              </div>
-            )
-          })}
-        </div>
+          <div className="text-[15px] font-semibold leading-5 text-gray-900">Pace by channel</div>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-gray-200">
+            <div className="grid grid-cols-[minmax(0,1.6fr)_auto_auto_auto] items-center gap-x-8 border-b border-gray-200 px-4 py-2.5 eyebrow">
+              <span className="whitespace-nowrap">Channel</span>
+              <span className="text-right whitespace-nowrap">Share of rooms LY</span>
+              <span className="flex items-center justify-end gap-1 whitespace-nowrap">Share of rooms TY <ArrowDown className="size-3" /></span>
+              <span className="text-right whitespace-nowrap">Pace vs LY</span>
+            </div>
+            {paceByChannel.map((group) => {
+              const ly = sum(group.channels.map((c) => c.ly))
+              const ty = sum(group.channels.map((c) => c.ty))
+              const pace = paceOf(ly, ty)
+              return (
+                <div key={group.name}>
+                  <div className="grid grid-cols-[minmax(0,1.6fr)_auto_auto_auto] items-center gap-x-8 border-b border-gray-100 px-4 py-2.5 text-[13px] tabular">
+                    <span className="font-semibold text-gray-900">{group.name}</span>
+                    <span className="text-right font-semibold text-gray-900">{share(ly)}</span>
+                    <span className="text-right font-semibold text-gray-900">{share(ty)}</span>
+                    <span className={cx('text-right font-semibold', tone(pace))}>{fmtPts(pace)}</span>
+                  </div>
+                  {group.channels.map((c, i) => {
+                    const childPace = paceOf(c.ly, c.ty)
+                    const last = group === paceByChannel[paceByChannel.length - 1] && i === group.channels.length - 1
+                    return (
+                      <div key={c.name} className={cx('grid grid-cols-[minmax(0,1.6fr)_auto_auto_auto] items-center gap-x-8 px-4 py-2.5 text-[13px] tabular', !last && 'border-b border-gray-100')}>
+                        <span className="pl-4 text-gray-800">{c.name}</span>
+                        <span className="text-right text-gray-900">{share(c.ly)}</span>
+                        <span className="text-right text-gray-900">{share(c.ty)}</span>
+                        <span className={cx('text-right font-medium', tone(childPace))}>{fmtPts(childPace)}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
     )
   }
 
-  return (
-    <div className={occExtra ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start xl:gap-x-10 xl:gap-y-3' : undefined}>
-      {occExtra}
-      <div className={occExtra ? 'contents' : undefined}>
-        <div className={occExtra ? 'max-xl:mt-8 xl:col-start-2 xl:row-start-1' : undefined}>
-          <div className="text-[15px] font-semibold leading-5 text-gray-900">By day of week</div>
-          {many && <div className="mt-1.5 text-xs text-gray-500">Average across the hotels in view.</div>}
-        </div>
-        <table className={cx('mt-3 w-max border-collapse text-[13px] tabular', occExtra ? 'xl:col-start-2 xl:row-start-2 xl:mt-0' : undefined)}>
-          <thead>
-            <tr className="border-b border-gray-200 eyebrow">
-              <th className="py-1.5 pr-4 text-left font-semibold">Day</th>
-              <th className="px-3 py-1.5 text-right font-semibold whitespace-nowrap">Occupancy {baseline === 'fcst' ? 'vs forecast' : 'vs LY'}</th>
-              <th className="py-1.5 pl-3 text-right font-semibold whitespace-nowrap">Flex rate {baseline === 'fcst' ? 'vs forecast' : 'vs LY'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.dow.map((x) => (
-              <tr key={x.d} className="border-b border-gray-100 last:border-b-0">
-                <td className="py-2 pr-6 font-medium text-gray-900">{x.d}</td>
-                <td className={cx('px-4 py-2 text-right font-semibold', tone(x.occ + occShift))}>{fmtPts(x.occ + occShift)}</td>
-                <td className={cx('py-2 pl-4 text-right font-semibold', tone(x.flex + flexShift))}>{fmtPct(x.flex + flexShift)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
-  )
+  return occExtra ?? null
 }
 
 /* ------------------------------------ Panel ----------------------------------- */
@@ -322,7 +313,6 @@ export function InsightsBlock({ hotels, set, seed, lens0, onLens, tab0, occExtra
   const t = tradingFor(hotels)
   const insights = insightsFor(hotels).slice(0, 2)
   const [pick, setPick] = useState<Lens>(lens0 ?? 'occ')
-  const [insightsOpen, setInsightsOpen] = useState(false)
   /** One metric is always open, occupancy by default. Insights stay the same whichever metric is open. */
   const sel = pick
   const choose = (l: Lens) => { setPick(l); onLens?.(l) }
@@ -333,21 +323,19 @@ export function InsightsBlock({ hotels, set, seed, lens0, onLens, tab0, occExtra
     <div className="flex flex-col gap-6">
       <Headline t={t} sel={sel} onSel={choose} baseline={baseline} />
 
-      <div className="rounded-xl border border-gray-200 p-5"><Drilldown key={sel + baseline} lens={sel} t={t} seed={seed} many={many} hotels={hotels} tab0={tab0} occExtra={occExtra} baseline={baseline} /></div>
-
       <div>
-        <button type="button" aria-expanded={insightsOpen} onClick={() => setInsightsOpen(!insightsOpen)} className="flex cursor-pointer items-center gap-2 text-[15px] font-semibold text-gray-900">
+        <div className="flex items-center gap-2 text-[15px] font-semibold text-gray-900">
           Insights<Lightbulb className="size-4 text-amber-600" />
-          <ChevronDown className={cx('size-4 text-gray-400 transition-transform', insightsOpen && 'rotate-180')} />
-        </button>
-        {insightsOpen && insights.length === 0 && <p className="mt-2 text-sm text-gray-600">No insights for this view right now.</p>}
-        {insightsOpen && insights.length > 0 && (
+        </div>
+        {insights.length === 0 && <p className="mt-2 text-sm text-gray-600">No insights for this view right now.</p>}
+        {insights.length > 0 && (
           <div className="mt-3 flex flex-col gap-3">
             {insights.map(({ rule, hotels: hit, t: it }) => (
               <Card key={rule.id} className="flex flex-col gap-3 p-4 md:flex-row md:items-start md:justify-between">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={cx('size-2 flex-none rounded-full', rule.sev === 3 ? 'bg-red-500' : rule.sev === 2 ? 'bg-amber-400' : 'bg-sky-400')} />
+                    {rule.focus && <span className="eyebrow">{rule.focus}</span>}
                     <b className="text-sm font-semibold text-gray-900">{rule.title}</b>
                     {many && <span className="text-xs text-gray-500">{hit.length} of {hotels.length} hotels</span>}
                   </div>
@@ -364,6 +352,8 @@ export function InsightsBlock({ hotels, set, seed, lens0, onLens, tab0, occExtra
           </div>
         )}
       </div>
+
+      <div className="rounded-xl border border-gray-200 p-5"><Drilldown key={sel + baseline} lens={sel} t={t} seed={seed} many={many} hotels={hotels} tab0={tab0} occExtra={occExtra} baseline={baseline} /></div>
     </div>
   )
 }

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowUpRight, History, Lock, TrendingUp } from 'lucide-react'
 import { strategyLabel, type Baseline, type Code } from '../data'
 import { hash } from '../flow'
+import { ChartLegend } from './MetricCharts'
 import { cx } from './ui'
 
 export interface CurveMilestone {
@@ -86,17 +87,19 @@ export default function OccupancyCurve({ d, dates, showPast, paired, baseline = 
           <div className="text-[15px] font-semibold leading-5 text-gray-900">Occupancy curve vs required</div>
           <div className="mt-1.5 text-xs text-gray-500">{fcst ? 'Figures score this year against the required curve. Last year stays on the chart.' : 'Figures score this year against last year. The required curve stays on the chart.'}</div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
-          <span className={cx('flex items-center gap-1.5', fcst && 'font-semibold text-gray-900')}><span className="w-4 border-t-2 border-dashed border-gray-400" />Sellable Occupancy Required</span>
-          <span className={cx('flex items-center gap-1.5', !fcst && 'font-semibold text-gray-900')}><span className="h-0.5 w-4 bg-brand-300" />Sellable Occupancy LY</span>
-          <span className="flex items-center gap-1.5"><span className="h-0.5 w-4 bg-brand-600" />Sellable Occupancy TY</span>
-          {showPast && (
+        <ChartLegend
+          items={[
+            { name: 'Sellable Occupancy Required', kind: 'required', emphasis: fcst },
+            { name: 'Sellable Occupancy LY', kind: 'ly', emphasis: !fcst },
+            { name: 'Sellable Occupancy TY', kind: 'ty' },
+          ]}
+          extra={showPast ? (
             <span className="flex items-center gap-1.5">
               <span className="flex size-4 items-center justify-center rounded-full border border-brand-300 bg-brand-50 text-brand-700"><History className="size-2.5" /></span>
               Past change
             </span>
-          )}
-        </div>
+          ) : undefined}
+        />
       </div>
 
       <div className={paired ? 'min-w-0 xl:col-start-1 xl:row-start-2' : undefined}>

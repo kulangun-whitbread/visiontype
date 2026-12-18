@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { hash } from '../flow'
 import type { Baseline } from '../data'
 import { fmtPts, type Trading } from '../insights'
@@ -78,6 +78,21 @@ function Swatch({ kind, dots }: { kind: Kind; dots?: boolean }) {
   return <span className="h-0.5 w-4 bg-brand-600" />
 }
 
+/** The key shared by every curve: dashed required, light last year, solid this year. */
+export function ChartLegend({ items, extra }: { items: { name: string; kind: Kind; dots?: boolean; emphasis?: boolean }[]; extra?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
+      {items.map((s) => (
+        <span key={s.name} className={cx('flex items-center gap-1.5', s.emphasis && 'font-semibold text-gray-900')}>
+          <Swatch kind={s.kind} dots={s.dots} />
+          {s.name}
+        </span>
+      ))}
+      {extra}
+    </div>
+  )
+}
+
 /** Same frame as the occupancy curve: title, key, grey grid, brand lines, trading-week axis. */
 function CurveChart({ title, note, series, format, axisFormat, minSpan, marker }: {
   title: string
@@ -107,14 +122,7 @@ function CurveChart({ title, note, series, format, axisFormat, minSpan, marker }
           <div className="text-[15px] font-semibold leading-5 text-gray-900">{title}</div>
           <div className="mt-1.5 text-xs text-gray-500">{note}</div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-gray-600">
-          {drawn.map((s) => (
-            <span key={s.name} className={cx('flex items-center gap-1.5', s.emphasis && 'font-semibold text-gray-900')}>
-              <Swatch kind={s.kind} dots={s.dots} />
-              {s.name}
-            </span>
-          ))}
-        </div>
+        <ChartLegend items={drawn} />
       </div>
 
       <div className="mt-5 rounded-xl border border-gray-200 bg-surface p-4">
